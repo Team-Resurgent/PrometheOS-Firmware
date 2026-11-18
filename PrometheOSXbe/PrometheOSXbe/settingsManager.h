@@ -16,7 +16,7 @@ typedef struct bankInfo {
     uint8_t ledColor;
     uint8_t slots;
     uint8_t autoBoot;
-    uint8_t reserved0;
+    uint8_t imageSlots; // Size of the original image when it was mirrored up to fill "slots" (0 = same as slots)
     char name[64];
 } bankInfo;
 
@@ -110,8 +110,9 @@ class settingsManager {
     static void optimizeBanks(uint8_t slotsNeeded);
     static bool tryGetLastUsedBank(uint8_t slotsNeeded, uint8_t& bankId);
     static bool tryGetFreeBank(uint8_t slotsNeeded, uint8_t& bankId);
+    static bool tryPrepareBank(utils::dataContainer* image, uint8_t& bankId, utils::dataContainer*& flashData);
     static void eraseBank(uint8_t bankId, uint32_t size);
-    static void writeBank(uint8_t bankId, utils::dataContainer* dataContainer, const char* name, uint8_t ledColor);
+    static void writeBank(uint8_t bankId, utils::dataContainer* dataContainer, const char* name, uint8_t ledColor, uint8_t imageSlots = 0);
     static bool verifyBank(uint8_t bankId, utils::dataContainer* dataContainer);
     static utils::dataContainer* readBank(uint8_t bankId);
     static void launchBank(uint8_t id, bool safeMode);

@@ -254,6 +254,9 @@ bool isRegionFree(const uint8_t* slotMap, uint8_t slotCount, uint8_t start, uint
     if (slots == 0 || start + slots > slotCount) {
         return false;
     }
+    if (context::getModchip()->isValidSlot(start, slots) == false) {
+        return false;
+    }
     for (uint8_t i = 0; i < slots; i++) {
         if (slotMap[start + i] != 0) {
             return false;
@@ -306,8 +309,10 @@ void settingsManager::optimizeBanks(uint8_t slotsNeeded) {
         slotCount = MAX_SLOTS;
     }
 
-    // A 256K bank fits any free slot, so there is never anything to gain by moving things.
-    if (slotsNeeded < 2 || slotsNeeded > slotCount) {
+    // On most chips a 256K bank fits any free slot, but where some slots only take bigger banks
+    // (4MB Xenium extended region) moving a 1MB bank up can still free a 256K slot. If a free
+    // slot already fits, tryGetFreeBank below returns before anything is moved.
+    if (slotsNeeded < 1 || slotsNeeded > slotCount) {
         utils::debugPrint("No need to optimize for %i slot(s)\n", slotsNeeded);
         return;
     }
@@ -406,6 +411,10 @@ bool settingsManager::tryGetFreeBank(uint8_t slotsNeeded, uint8_t& bankId) {
     // A bank always starts on a slot index that is a multiple of its own size.
     uint32_t bank = 0;
     while (bank + slotsNeeded <= slotCount) {
+        if (context::getModchip()->isValidSlot((uint8_t)bank, slotsNeeded) == false) {
+            bank += slotsNeeded;
+            continue;
+        }
         uint32_t slotsToSkip = slotsNeeded;
         bool spaceFound = true;
         for (uint32_t i = 0; i < slotsNeeded; i++) {
@@ -427,6 +436,50 @@ bool settingsManager::tryGetFreeBank(uint8_t slotsNeeded, uint8_t& bankId) {
     return false;
 }
 
+// Finds a home for a bios image. It goes in at its own size if it can (shuffling banks about if
+// that helps), otherwise it is mirrored up to fill the next bank size that does fit. The Xbox
+// boots from the top of the bank and a bios is happy repeated across the address space, so a
+// mirrored image boots the same. This only ever kicks in on chips where some slots only take
+// bigger banks (4MB Xenium extended region is 1MB banks only); anywhere else a free bigger
+// bank always means there is a free one at the image's own size too.
+// flashData is either image itself or a new mirrored copy the caller must delete.
+bool settingsManager::tryPrepareBank(utils::dataContainer* image, uint8_t& bankId, utils::dataContainer*& flashData) {
+    flashData = NULL;
+    uint8_t imageSlots = (uint8_t)(image->size >> 18);
+    if (imageSlots == 0) {
+        return false;
+    }
+
+    optimizeBanks(imageSlots);
+    if (tryGetFreeBank(imageSlots, bankId) == true) {
+        flashData = image;
+        return true;
+    }
+
+    uint32_t slotCount = context::getModchip()->getSlotCount();
+    if (slotCount > MAX_SLOTS) {
+        slotCount = MAX_SLOTS;
+    }
+    for (uint32_t slots = (uint32_t)imageSlots << 1; slots <= slotCount; slots <<= 1) {
+        if (context::getModchip()->isValidBankSize(slots << 18) == false) {
+            continue;
+        }
+        optimizeBanks((uint8_t)slots);
+        if (tryGetFreeBank((uint8_t)slots, bankId) == false) {
+            continue;
+        }
+        uint32_t size = slots << 18;
+        flashData = new utils::dataContainer(size);
+        for (uint32_t offset = 0; offset < size; offset += image->size) {
+            memcpy(flashData->data + offset, image->data, image->size);
+        }
+        utils::debugPrint("Mirroring %i slot image to %i slots at bank %i\n", imageSlots, slots, bankId);
+        return true;
+    }
+
+    return false;
+}
+
 void settingsManager::eraseBank(uint8_t bankId, uint32_t size) {
     uint8_t slotsNeeded = (uint8_t)(size >> 18);
     uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slotsNeeded);
@@ -434,12 +487,13 @@ void settingsManager::eraseBank(uint8_t bankId, uint32_t size) {
 }
 
 void settingsManager::writeBank(
-    uint8_t bankId, utils::dataContainer* dataContainer, const char* name, uint8_t ledColor) {
+    uint8_t bankId, utils::dataContainer* dataContainer, const char* name, uint8_t ledColor, uint8_t imageSlots) {
     uint8_t slotsNeeded = (uint8_t)(dataContainer->size >> 18);
     uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slotsNeeded);
     context::getModchip()->writeBank(bank, dataContainer, false);
     mSettingsShadow.banks[bankId].ledColor = ledColor;
     mSettingsShadow.banks[bankId].slots = slotsNeeded;
+    mSettingsShadow.banks[bankId].imageSlots = (imageSlots > 0 && imageSlots < slotsNeeded) ? imageSlots : 0;
     char* nameCopy = strdup(name);
     stringUtility::copyString((char*)&mSettingsShadow.banks[bankId].name[0], nameCopy, 40);
     free(nameCopy);
@@ -460,6 +514,11 @@ utils::dataContainer* settingsManager::readBank(uint8_t bankId) {
     uint8_t slots = mSettingsCurrent.banks[bankId].slots;
     uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slots);
     utils::dataContainer* result = context::getModchip()->readBank(bank, false);
+    // A mirrored bank is the same image repeated, so hand back just the original.
+    uint8_t imageSlots = mSettingsCurrent.banks[bankId].imageSlots;
+    if (result != NULL && imageSlots > 0 && imageSlots < slots) {
+        result->size = (uint32_t)imageSlots << 18;
+    }
     return result;
 }
 

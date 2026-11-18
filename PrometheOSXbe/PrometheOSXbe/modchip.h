@@ -48,6 +48,9 @@ class modchip {
     virtual uint32_t getBankMemOffset(uint8_t bank) = 0;
     virtual uint32_t getBankStartOffset(uint8_t bank) = 0;
     virtual uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots) = 0;
+    // Whether a bank of "slots" size may start at slot "id". Chips whose flash cannot hold every
+    // aligned bank size everywhere (e.g. 4MB Xenium extended region is 1MB banks only) override this.
+    virtual bool isValidSlot(uint8_t id, uint8_t slots) { return true; }
     virtual utils::dataContainer* readBank(uint8_t bank, bool is_backup = false) = 0;
     virtual void eraseBank(uint8_t bank, bool isUpdate) = 0;
     virtual void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) = 0;

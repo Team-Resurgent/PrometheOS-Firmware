@@ -162,6 +162,14 @@ namespace PrometheOSPacker.Helpers
             var buildPath = Path.Combine(slnFolder, "Build");
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
+
+            // 4MB OpenXenium (A21 CPLD, MX29LV320ET): standard banks drive A21 high, so for an external
+            // programmer the 2MB image goes in the upper half of the chip and the lower half starts erased.
+            // (Flashing from PrometheOS itself just takes the 2MB image above.)
+            var firmware4mb = new byte[4096 * 1024];
+            Array.Fill<byte>(firmware4mb, 0xff, 0, firmware4mb.Length);
+            Array.Copy(firmware, 0, firmware4mb, 2048 * 1024, firmware.Length);
+            File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}-4mb.bin"), firmware4mb);
         }
 
         public static void PackageXecuter(string modchip)

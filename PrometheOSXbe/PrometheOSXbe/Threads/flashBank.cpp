@@ -87,29 +87,29 @@ uint64_t WINAPI flashBank::process(void* param) {
 
     uint8_t bankId = 0;
 
-    uint8_t slotsNeeded = (uint8_t)(bankData->size >> 18);
-    settingsManager::optimizeBanks(slotsNeeded);
-    if (settingsManager::tryGetFreeBank(slotsNeeded, bankId) == false) {
+    uint8_t imageSlots = (uint8_t)(bankData->size >> 18);
+    utils::dataContainer* flashData = NULL;
+    if (settingsManager::tryPrepareBank(bankData, bankId, flashData) == false) {
         setResponse(data, flashBankNotEnoughSlots);
         delete (bankData);
         return 0;
     }
 
     setResponse(data, flashBankErasing);
-    settingsManager::eraseBank(bankId, bankData->size);
+    settingsManager::eraseBank(bankId, flashData->size);
 
     setResponse(data, flashBankWriting);
-    settingsManager::writeBank(bankId, bankData, data->bankName, data->ledColor);
+    settingsManager::writeBank(bankId, flashData, data->bankName, data->ledColor, imageSlots);
 
     setResponse(data, flashBankVerifying);
-    if (settingsManager::verifyBank(bankId, bankData) == false) {
-        setResponse(data, flashBankVerificationFailed);
-        delete (bankData);
-        return 0;
-    }
+    bool verified = settingsManager::verifyBank(bankId, flashData);
 
-    setResponse(data, flashBankDone);
+    if (flashData != bankData) {
+        delete (flashData);
+    }
     delete (bankData);
+
+    setResponse(data, verified ? flashBankDone : flashBankVerificationFailed);
 
     return 0;
 }

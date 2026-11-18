@@ -22,6 +22,7 @@ class modchipXenium : public modchip {
     uint32_t getBankMemOffset(uint8_t bank);
     uint32_t getBankStartOffset(uint8_t bank);
     uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots);
+    bool isValidSlot(uint8_t id, uint8_t slots);
     utils::dataContainer* readBank(uint8_t bank, bool is_backup = false);
     void eraseBank(uint8_t bank, bool isUpdate);
     void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
@@ -68,7 +69,10 @@ class modchipXenium : public modchip {
     bool isProtectedMemOffset(uint32_t memOffset);
     bool isSettingsMemOffset(uint32_t memOffset);
     void sectorErase(uint32_t offset);
+    bool detect4mbCpld();
+    bool detect4mbFlash();
 
   private:
     CRITICAL_SECTION mMutex;
+    bool mIs4mb;
 };

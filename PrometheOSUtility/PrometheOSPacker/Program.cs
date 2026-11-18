@@ -49,6 +49,18 @@ namespace PrometheOSPacker
                 return;
             }
 
+            // Package one already built modchip firmware, skipping submodules / downloads / minify.
+            if (args.Length > 1 && args[0] == "--package-only")
+            {
+                if (args[1].Equals("Xenium", StringComparison.CurrentCultureIgnoreCase))
+                {
+                    Package.PackageXenium("Xenium");
+                    return;
+                }
+                Console.WriteLine($"--package-only does not support '{args[1]}' yet.");
+                return;
+            }
+
             Console.WriteLine("Updating submodules...");
             var submoduleProcess = Process.Start(new ProcessStartInfo
             {

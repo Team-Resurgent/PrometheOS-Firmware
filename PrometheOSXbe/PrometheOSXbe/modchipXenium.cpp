@@ -26,12 +26,25 @@
 // 0x1fa000 - 0x1fbfff  Total 8192   (Settings)
 // 0x1fc000 - 0x1fffff  Total 16384  (Spare)
 
+// 4MB OpenXenium (MX29LV320ET top boot, A21 driven by CPLD pin P8)
+// A21 = NOT bank bit 7, so the standard 2MB layout above lives in the upper half of the chip
+// unchanged. Offsets in this file (and in full flash backups / restores) are the software view:
+// the extra 2MB in the lower half of the chip appears at 0x200000 - 0x3fffff, and a bank code
+// with bit 7 set (0x80 + code) maps to the code's standard offset + 0x200000. 64K sectors.
+// Slots 4-7   0x83-0x89  0x200000 - 0x2fffff  4x256K / 2x512K / 1x1024K like slots 0-3
+// Slots 8-9   0x82       0x300000 - 0x37ffff  512K
+// Slot  10    0x81       0x380000 - 0x3bffff  256K
+// Slot  11    0x8a       0x3c0000 - 0x3fffff  256K
+// Slots 8-11  0x8c       0x300000 - 0x3fffff  1024K
+// On the 4MB top boot chip 0x1f0000 - 0x1fffff (chip 0x3f0000) is eight 8192 byte sectors.
+
 modchipXenium::modchipXenium() {
     InitializeCriticalSection(&mMutex);
     uint8_t bank = XENIUM_BANK_BOOTLOADER;
     displaySPI2PARXenium::getInstance()->setBankValue(bank);
     uint8_t spi = inputByte(XENIUM_REGISTER_BANKING) & 0x70;
     displaySPI2PARXenium::getInstance()->setSpiValue(spi);
+    mIs4mb = detect4mbCpld() && detect4mbFlash();
 }
 
 void modchipXenium::setLedColor(uint8_t ledColor) {
@@ -43,11 +56,11 @@ char* modchipXenium::getName() {
 }
 
 uint32_t modchipXenium::getSlotCount() {
-    return 4;
+    return mIs4mb ? 12 : 4;
 }
 
 uint32_t modchipXenium::getFlashSize(bool recovery) {
-    return recovery ? 0 : (2 * 1024 * 1024);
+    return recovery ? 0 : ((mIs4mb ? 4 : 2) * 1024 * 1024);
 }
 
 void modchipXenium::disableRecovery() {
@@ -58,75 +71,72 @@ bool modchipXenium::isValidBankSize(uint32_t size) {
 }
 
 bool modchipXenium::isValidFlashSize(bool recovery, uint32_t size) {
+    // A 4MB chip still accepts a standard 2MB image, which leaves the extended region alone.
+    if (recovery == false && mIs4mb && size == (2 * 1024 * 1024)) {
+        return true;
+    }
     return size == getFlashSize(recovery);
 }
 
-uint32_t modchipXenium::getBankSize(uint8_t bank) {
-    if (bank == XENIUM_BANK_BOOTLOADER) {
+// Size and offset of a bank code in the standard 2MB layout (bit 7 ignored).
+namespace {
+
+uint32_t getBaseBankSize(uint8_t code) {
+    switch (code) {
+    case XENIUM_BANK_BOOTLOADER:
+    case XENIUM_BANK_PROMETHEOS2:
+    case XENIUM_BANK_SLOT1_256K:
+    case XENIUM_BANK_SLOT2_256K:
+    case XENIUM_BANK_SLOT3_256K:
+    case XENIUM_BANK_SLOT4_256K:
         return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS1) {
+    case XENIUM_BANK_PROMETHEOS1:
+    case XENIUM_BANK_SLOT1_512K:
+    case XENIUM_BANK_SLOT2_512K:
         return 512 * 1024;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS2) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT1_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT2_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT3_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT4_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT1_512K) {
-        return 512 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT2_512K) {
-        return 512 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT1_1024K) {
+    case XENIUM_BANK_SLOT1_1024K:
+    case XENIUM_BANK_UPPER_1024K:
         return 1024 * 1024;
     }
     return 0;
 }
 
-uint32_t modchipXenium::getBankMemOffset(uint8_t bank) {
-    if (bank == XENIUM_BANK_SLOT1_256K) {
+uint32_t getBaseBankMemOffset(uint8_t code) {
+    switch (code) {
+    case XENIUM_BANK_SLOT1_256K:
+    case XENIUM_BANK_SLOT1_512K:
+    case XENIUM_BANK_SLOT1_1024K:
         return 0x000000;
-    }
-    if (bank == XENIUM_BANK_SLOT2_256K) {
+    case XENIUM_BANK_SLOT2_256K:
         return 0x040000;
-    }
-    if (bank == XENIUM_BANK_SLOT3_256K) {
+    case XENIUM_BANK_SLOT3_256K:
+    case XENIUM_BANK_SLOT2_512K:
         return 0x080000;
-    }
-    if (bank == XENIUM_BANK_SLOT4_256K) {
+    case XENIUM_BANK_SLOT4_256K:
         return 0x0c0000;
-    }
-    if (bank == XENIUM_BANK_SLOT1_512K) {
-        return 0x000000;
-    }
-    if (bank == XENIUM_BANK_SLOT2_512K) {
-        return 0x080000;
-    }
-    if (bank == XENIUM_BANK_SLOT1_1024K) {
-        return 0x000000;
-    }
-    if (bank == XENIUM_BANK_BOOTLOADER) {
-        return 0x180000;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS1) {
+    case XENIUM_BANK_PROMETHEOS1:
+    case XENIUM_BANK_UPPER_1024K:
         return 0x100000;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS2) {
+    case XENIUM_BANK_BOOTLOADER:
+        return 0x180000;
+    case XENIUM_BANK_PROMETHEOS2:
         return 0x1c0000;
     }
     return 0;
+}
+
+} // namespace
+
+uint32_t modchipXenium::getBankSize(uint8_t bank) {
+    if ((bank & XENIUM_BANK_EXT_FLAG) != 0 && mIs4mb == false) {
+        return 0;
+    }
+    return getBaseBankSize(bank & 0x0f);
+}
+
+uint32_t modchipXenium::getBankMemOffset(uint8_t bank) {
+    uint32_t extOffset = (bank & XENIUM_BANK_EXT_FLAG) != 0 ? 0x200000 : 0;
+    return extOffset + getBaseBankMemOffset(bank & 0x0f);
 }
 
 uint32_t modchipXenium::getBankStartOffset(uint8_t bank) {
@@ -155,7 +165,35 @@ uint8_t modchipXenium::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     if (id == 0 && slots == 4) {
         return XENIUM_BANK_SLOT1_1024K;
     }
+    if (mIs4mb == false || id < 4) {
+        return 0;
+    }
+    // Slots 4-7: the extra 2MB's first 1MB, same bank codes as slots 0-3 with bit 7 set.
+    if (id < 8) {
+        uint8_t bank = getBankFromIdAndSlots(id - 4, slots);
+        return bank == 0 ? 0 : (uint8_t)(XENIUM_BANK_EXT_FLAG | bank);
+    }
+    // Slots 8-11: the extra 2MB's second 1MB, reached through the system bank codes.
+    // There is no code for a lone 256K bank at slot 8 or 9.
+    if (id == 8 && slots == 2) {
+        return XENIUM_BANK_EXT_SLOT3_512K;
+    }
+    if (id == 10 && slots == 1) {
+        return XENIUM_BANK_EXT_SLOT7_256K;
+    }
+    if (id == 11 && slots == 1) {
+        return XENIUM_BANK_EXT_SLOT8_256K;
+    }
+    if (id == 8 && slots == 4) {
+        return XENIUM_BANK_EXT_SLOT2_1024K;
+    }
     return 0;
+}
+
+bool modchipXenium::isValidSlot(uint8_t id, uint8_t slots) {
+    // Slots 0-3 are the standard 1MB user area and slots 4-7 the first 1MB of the extra 2MB,
+    // both take any aligned bank size. Slots 8-11 can not hold a 256K bank at 8 or 9.
+    return getBankFromIdAndSlots(id, slots) != 0;
 }
 
 utils::dataContainer* modchipXenium::readBank(uint8_t bank, bool is_backup) {
@@ -267,7 +305,7 @@ bool modchipXenium::verifyBank(uint8_t bank, utils::dataContainer* dataContainer
 }
 
 uint8_t modchipXenium::getFlashBankCount(bool recovery) {
-    return recovery ? 0 : 7;
+    return recovery ? 0 : (mIs4mb ? 9 : 7);
 }
 
 uint8_t modchipXenium::getFlashBank(bool recovery, uint8_t bank) {
@@ -279,6 +317,8 @@ uint8_t modchipXenium::getFlashBank(bool recovery, uint8_t bank) {
         XENIUM_BANK_BOOTLOADER,
         XENIUM_BANK_PROMETHEOS1,
         XENIUM_BANK_PROMETHEOS2,
+        XENIUM_BANK_EXT_SLOT1_1024K,
+        XENIUM_BANK_EXT_SLOT2_1024K,
     };
     return recovery ? 0 : banks[bank];
 }
@@ -292,6 +332,8 @@ bankType modchipXenium::getFlashBankType(bool recovery, uint8_t bank) {
         bankTypeSystem,
         bankTypeSystem,
         bankTypeSystem,
+        bankTypeUser,
+        bankTypeUser,
     };
     return recovery ? bankTypeUser : banks[bank];
 }
@@ -587,13 +629,24 @@ void modchipXenium::setBank(uint8_t bank) {
 
 uint8_t modchipXenium::getBank() {
     EnterCriticalSection(&mMutex);
-    uint8_t bank = (inputByte(XENIUM_REGISTER_BANKING) & 0x0f);
+    uint8_t bank = (inputByte(XENIUM_REGISTER_BANKING) & (XENIUM_BANK_EXT_FLAG | 0x0f));
     displaySPI2PARXenium::getInstance()->setBankValue(bank);
     LeaveCriticalSection(&mMutex);
     return bank;
 }
 
 bool modchipXenium::isEraseMemOffset(uint32_t memOffset) {
+    if (mIs4mb) {
+        // MX29LV320ET style top boot: 64K sectors everywhere except the top 64K of the chip,
+        // which is the top of the standard layout (A21 high) and is eight 8K sectors.
+        if (memOffset >= 0x1f0000 && memOffset <= 0x1fffff) {
+            return (memOffset % 8192) == 0;
+        }
+        if (memOffset <= 0x3fffff) {
+            return (memOffset % 65536) == 0;
+        }
+        return false;
+    }
     if (memOffset >= 0x000000 && memOffset <= 0x1effff) {
         return (memOffset % 65536) == 0;
     }
@@ -621,6 +674,43 @@ bool modchipXenium::isSettingsMemOffset(uint32_t memOffset) {
         return true;
     }
     return false;
+}
+
+// 4MB OpenXenium CPLDs read 0xEF bit 7 back as written (A21 select). Older CPLDs, and genuine
+// Xeniums with the recovery switch off, always read it as 1. Selecting the bootloader bank with
+// bit 7 clear is what PrometheOS runs in anyway, so this changes nothing on any CPLD.
+bool modchipXenium::detect4mbCpld() {
+    uint8_t spi = displaySPI2PARXenium::getInstance()->getSpiValue();
+    outputByte(XENIUM_REGISTER_BANKING, (uint8_t)(spi | XENIUM_BANK_BOOTLOADER));
+    bool result = (inputByte(XENIUM_REGISTER_BANKING) & XENIUM_BANK_EXT_FLAG) == 0;
+    utils::debugPrint("Xenium CPLD 4MB support %s\n", result ? "yes" : "no");
+    return result;
+}
+
+// Asks the flash for its CFI geometry. Byte mode: query is 0x98 at 0xAA, "QRY" at 0x20/0x22/0x24
+// and the device size (2^n bytes) at 0x4E. Falls back on known 32Mbit top boot device ids if the
+// chip does not answer CFI. A 4MB chip only works with the A21 OpenXenium CPLD, so this relies on
+// the CPLD and the chip being fitted together.
+bool modchipXenium::detect4mbFlash() {
+    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
+
+    lpcMemMap[0] = 0xF0;
+    lpcMemMap[0xAA] = 0x98;
+    bool cfi = lpcMemMap[0x20] == 'Q' && lpcMemMap[0x22] == 'R' && lpcMemMap[0x24] == 'Y';
+    uint8_t sizePower = lpcMemMap[0x4E];
+    lpcMemMap[0] = 0xF0;
+
+    if (cfi) {
+        utils::debugPrint("Xenium flash CFI size 2^%i\n", sizePower);
+        return sizePower >= 22;
+    }
+
+    uint8_t manuf = 0;
+    uint8_t devid = 0;
+    readXeniumFlashIds(lpcMemMap, manuf, devid);
+    utils::debugPrint("Xenium flash id %02X:%02X (no CFI)\n", manuf, devid);
+    // MX29LV320T/ET (Macronix), AM29LV320DT (AMD/Spansion)
+    return (manuf == 0xC2 && devid == 0xA7) || (manuf == 0x01 && devid == 0xF6);
 }
 
 void modchipXenium::sectorErase(uint32_t offset) {

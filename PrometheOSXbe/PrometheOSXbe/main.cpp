@@ -412,16 +412,19 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
             element = element->next;
         }
 
-        uint8_t slotsNeeded = (uint8_t)(formPart->body->size >> 18);
-        settingsManager::optimizeBanks(slotsNeeded);
+        uint8_t imageSlots = (uint8_t)(formPart->body->size >> 18);
 
         bool flashSuccess = false;
 
         uint8_t bankId = 0;
-        if (settingsManager::tryGetFreeBank(slotsNeeded, bankId)) {
-            settingsManager::eraseBank(bankId, formPart->body->size);
-            settingsManager::writeBank(bankId, formPart->body, bankName == NULL ? "Unknown" : bankName, ledColor);
-            flashSuccess = settingsManager::verifyBank(bankId, formPart->body);
+        utils::dataContainer* flashData = NULL;
+        if (settingsManager::tryPrepareBank(formPart->body, bankId, flashData)) {
+            settingsManager::eraseBank(bankId, flashData->size);
+            settingsManager::writeBank(bankId, flashData, bankName == NULL ? "Unknown" : bankName, ledColor, imageSlots);
+            flashSuccess = settingsManager::verifyBank(bankId, flashData);
+            if (flashData != formPart->body) {
+                delete (flashData);
+            }
         }
 
         free(bankName);
