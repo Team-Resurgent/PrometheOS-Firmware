@@ -5,34 +5,111 @@
 #include "globalDefines.h"
 #include "stringUtility.h"
 
-// Bank1_256k      =  3  0x000000 - 0x03ffff  Sector Size 65536  Total  262144
-// Bank2_256k      =  4  0x040000 - 0x07ffff  Sector Size 65536  Total  262144
-// Bank3_256k      =  5  0x080000 - 0x0bffff  Sector Size 65536  Total  262144
-// Bank4_256k      =  6  0x0c0000 - 0x0fffff  Sector Size 65536  Total  262144
-// Bank1_512k      =  7  0x000000 - 0x07ffff  Sector Size 65536  Total  524288
-// Bank2_512k      =  8  0x080000 - 0x0fffff  Sector Size 65536  Total  524288
-// Bank1_1024k     =  9  0x000000 - 0x0fffff  Sector Size 65536  Total 1048576
-// Bank_PrometheOS =  2  0x100000 - 0x17ffff  Sector Size 65536  Total  524288
-// Bank_Bootloader =  1  0x180000 - 0x1bffff  Sector Size 65536  Total  262144
-// Bank_Recovery   = 10  0x1c0000 - 0x1fffff  See Below          Total  262144
+// Header SPI lines (0xEF bits 6 / 5 / 4) when no LCD byte is being sent: CS high (deselected), SCK and MOSI low.
+// 0xEF reads bits 5 / 4 back as the header MISO pins, so the SPI bits are never taken from a read. CPLDs that
+// drive CS (genuine Xenium, OpenXenium with the header CS output) would otherwise get whatever level HEADER_4 sits at.
+static const uint8_t XENIUM_SPI_IDLE = XENIUM_SPI_CS_BIT;
 
-// 0x1c0000 - 0x1effff  Sector Size 65536
-// 0x1f0000 - 0x1f7fff  Sector Size 32768
-// 0x1f8000 - 0x1fbfff  Sector Size 8192
-// 0x1fc000 - 0x1fffff  Sector Size 16384
+// ---------------------------------------------------------------------------------------------------------
+// Xenium banking
+// ---------------------------------------------------------------------------------------------------------
+// The flash is reached through a window chosen by the banking register XENIUM_REGISTER_BANKING (I/O 0xEF).
+// The CPLD drives the upper flash address lines from the bank code, and the LPC address drives the rest.
+// So a bank is always a window at a fixed offset and of a fixed size, and setBank() just writes a code.
+//
+// 0xEF write  bit 7  half select (4MB OpenXenium only, A21 = NOT bit 7), ignored on 2MB boards
+//             bit 6  header SCK      bit 5  header CS      bit 4  header MOSI     (see XENIUM_SPI_IDLE)
+//             bits 3-0  bank code, see the tables below. 0 turns the modchip off and boots the TSOP.
+// 0xEF read   bit 7  as written on 4MB OpenXenium CPLDs. Always 1 on older CPLDs and on a genuine Xenium.
+//             bit 6  1 = CPLD has the extra slot windows (codes 0xD-0xF decoded), 0 otherwise
+//             bits 5 / 4  header MISO pins (not the SPI bits written above)
+//             bits 3-0  bank code as written
+//
+// Standard 2MB layout (bit 7 clear). Offset is where the window starts, CPLD is A20 A19 A18 (- = from LPC).
+//   Code  Name                         Offset               Size   CPLD   Slots
+//   0x0   XENIUM_BANK_TSOP             -                    -      -      (modchip off)
+//   0x1   XENIUM_BANK_BOOTLOADER       0x180000 - 0x1bffff  256K   110    system
+//   0x2   XENIUM_BANK_PROMETHEOS1      0x100000 - 0x17ffff  512K   10-    system
+//   0x3   XENIUM_BANK_SLOT1_256K       0x000000 - 0x03ffff  256K   000    0
+//   0x4   XENIUM_BANK_SLOT2_256K       0x040000 - 0x07ffff  256K   001    1
+//   0x5   XENIUM_BANK_SLOT3_256K       0x080000 - 0x0bffff  256K   010    2
+//   0x6   XENIUM_BANK_SLOT4_256K       0x0c0000 - 0x0fffff  256K   011    3
+//   0x7   XENIUM_BANK_SLOT1_512K       0x000000 - 0x07ffff  512K   00-    0-1
+//   0x8   XENIUM_BANK_SLOT2_512K       0x080000 - 0x0fffff  512K   01-    2-3
+//   0x9   XENIUM_BANK_SLOT1_1024K      0x000000 - 0x0fffff  1MB    0--    0-3
+//   0xA   XENIUM_BANK_PROMETHEOS2      0x1c0000 - 0x1fffff  256K   111    system (recovery bank, see below)
+//   0xB   -                            not decoded
+//   0xC   XENIUM_BANK_UPPER_1024K      0x100000 - 0x1fffff  1MB    1--    extended half only
+//   0xD   XENIUM_BANK_UPPER_256K_A     0x100000 - 0x13ffff  256K   100    extended half only, slot windows
+//   0xE   XENIUM_BANK_UPPER_256K_B     0x140000 - 0x17ffff  256K   101    extended half only, slot windows
+//   0xF   XENIUM_BANK_UPPER_512K_B     0x180000 - 0x1fffff  512K   11-    extended half only, slot windows
+// Codes 0xC-0xF would overlap PrometheOS and its bootloader in the standard half, so they are only used
+// with bit 7 set.
+//
+// Bank 0xA (0x1c0000 - 0x1fffff) on a 2MB top boot chip:
+//   0x1c0000 - 0x1effff  Sector Size 65536
+//   0x1f0000 - 0x1f7fff  Sector Size 32768
+//   0x1f8000 - 0x1fbfff  Sector Size 8192
+//   0x1fc000 - 0x1fffff  Sector Size 16384
+// On the 4MB top boot chip (MX29LV320ET) 0x1f0000 - 0x1fffff (chip 0x3f0000) is eight 8192 byte sectors.
+//   0x1c0000 - 0x1dffff  Total 131072 (Protected - Installer Logo (IOpen Xenium))
+//   0x1e0000 - 0x1f7fff  Total 98304  (PrometheOS Continued)
+//   0x1f8000 - 0x1f9fff  Total 8192   (Settings, XENIUM_SETTINGS_OFFSET, kept on update)
+//   0x1fa000 - 0x1fbfff  Total 8192   (XENIUM_INSTALLER_LOGO_OFFSET)
+//   0x1fc000 - 0x1fffff  Total 16384  (Spare)
+//
+// 4MB OpenXenium (MX29LV320ET top boot, A21 driven by CPLD pin P8)
+// A21 = NOT bank bit 7, so the standard 2MB layout above lives in the upper half of the chip
+// unchanged and stock firmware still sees a 2MB Xenium. Offsets in this file (and in full flash
+// backups / restores) are the software view: the extra 2MB in the lower half of the chip appears at
+// 0x200000 - 0x3fffff, and a bank code with bit 7 set (0x80 + code) maps to the code's standard
+// offset + 0x200000. Chip offset = software offset XOR 0x200000. 64K sectors throughout.
+//
+//   Software view                       Physical chip
+//   0x000000  slots 0-3      (1MB)      0x000000  extended slots 4-7     (bit 7 = 1)
+//   0x100000  PrometheOS / boot / 0xA   0x100000  extended slots 8-11    (bit 7 = 1)
+//   0x200000  slots 4-7      (1MB)      0x200000  standard slots 0-3     (bit 7 = 0)
+//   0x300000  slots 8-11     (1MB)      0x300000  PrometheOS / boot / 0xA
+//
+//   Code  Offset               Size   Slots   Needs
+//   0x83  0x200000 - 0x23ffff  256K   4       4MB CPLD    (slots 4-7 use the slot 0-3 codes + 0x80)
+//   0x84  0x240000 - 0x27ffff  256K   5       4MB CPLD
+//   0x85  0x280000 - 0x2bffff  256K   6       4MB CPLD
+//   0x86  0x2c0000 - 0x2fffff  256K   7       4MB CPLD
+//   0x87  0x200000 - 0x27ffff  512K   4-5     4MB CPLD
+//   0x88  0x280000 - 0x2fffff  512K   6-7     4MB CPLD
+//   0x89  0x200000 - 0x2fffff  1MB    4-7     4MB CPLD
+//   0x8d  0x300000 - 0x33ffff  256K   8       windows     (slots 8-11 use the system codes + 0x80)
+//   0x8e  0x340000 - 0x37ffff  256K   9       windows
+//   0x82  0x300000 - 0x37ffff  512K   8-9     4MB CPLD
+//   0x81  0x380000 - 0x3bffff  256K   10      4MB CPLD
+//   0x8a  0x3c0000 - 0x3fffff  256K   11      4MB CPLD
+//   0x8f  0x380000 - 0x3fffff  512K   10-11   windows
+//   0x8c  0x300000 - 0x3fffff  1MB    8-11    4MB CPLD
+// Without the slot windows a lone 256K bank at slot 8 or 9 has no code. tryPrepareBank() then mirrors the
+// image up to fill a bank that fits (e.g. 256K into 0x82) and keeps the original size in imageSlots.
+//
+// Detection (see detect4mb()): 4MB needs both the CPLD (bank 0x01 written, 0xEF bit 7 reads back 0)
+// and a known 32Mbit TOP boot flash id. The slot windows are then read from 0xEF bit 6 (detectExtWindowsCpld()).
+//
+// Where this lives in the code:
+//   getBaseBankSize() / getBaseBankMemOffset()  code -> size / offset, the tables above (bit 7 ignored)
+//   getBankSize() / getBankMemOffset()          refuse codes the board lacks, add 0x200000 for bit 7
+//   getBankFromIdAndSlots() / isValidSlot()     slot id + size in slots -> bank code, for the allocator
+//   getFlashBank*()                             banks that tile the whole flash, for backup / restore
+//   setBank()                                   writes 0xEF and re-writes until it reads back (dropped writes)
+//   launchBank()                                selects the bank and reboots into it
+// ---------------------------------------------------------------------------------------------------------
 
-// 0x1c0000 - 0x1dffff  Total 131072 (Protected - Installer Logo (IOpen Xenium))
-// 0x1e0000 - 0x1f7fff  Total 98304  (PrometheOS Continued)
-// 0x1f8000 - 0x1f9fff  Total 8192   (Protected)
-// 0x1fa000 - 0x1fbfff  Total 8192   (Settings)
-// 0x1fc000 - 0x1fffff  Total 16384  (Spare)
-
-modchipXenium::modchipXenium() {
+modchipXenium::modchipXenium(bool is4mb) {
     InitializeCriticalSection(&mMutex);
     uint8_t bank = XENIUM_BANK_BOOTLOADER;
     displaySPI2PARXenium::getInstance()->setBankValue(bank);
-    uint8_t spi = inputByte(XENIUM_REGISTER_BANKING) & 0x70;
-    displaySPI2PARXenium::getInstance()->setSpiValue(spi);
+    // The SPI bits start idle rather than read back (see XENIUM_SPI_IDLE). Bit 6 was always 0 on read
+    // and on CPLDs with the extra slot windows says codes 0x0D - 0x0F exist, so it is not SCK either.
+    displaySPI2PARXenium::getInstance()->setSpiValue(XENIUM_SPI_IDLE);
+    mIs4mb = is4mb;
+    mHasExtWindows = is4mb && detectExtWindowsCpld();
 }
 
 void modchipXenium::setLedColor(uint8_t ledColor) {
@@ -40,15 +117,15 @@ void modchipXenium::setLedColor(uint8_t ledColor) {
 }
 
 char* modchipXenium::getName() {
-    return strdup("Xenium");
+    return strdup(mIs4mb ? "Xenium 4MB" : "Xenium");
 }
 
 uint32_t modchipXenium::getSlotCount() {
-    return 4;
+    return mIs4mb ? 12 : 4;
 }
 
 uint32_t modchipXenium::getFlashSize(bool recovery) {
-    return recovery ? 0 : (2 * 1024 * 1024);
+    return recovery ? 0 : ((mIs4mb ? 4 : 2) * 1024 * 1024);
 }
 
 void modchipXenium::disableRecovery() {
@@ -59,75 +136,84 @@ bool modchipXenium::isValidBankSize(uint32_t size) {
 }
 
 bool modchipXenium::isValidFlashSize(bool recovery, uint32_t size) {
+    // A 4MB chip still accepts a standard 2MB image, which leaves the extended region alone.
+    if (recovery == false && mIs4mb && size == (2 * 1024 * 1024)) {
+        return true;
+    }
     return size == getFlashSize(recovery);
 }
 
-uint32_t modchipXenium::getBankSize(uint8_t bank) {
-    if (bank == XENIUM_BANK_BOOTLOADER) {
+// Size and offset of a bank code in the standard 2MB layout (bit 7 ignored).
+namespace {
+
+uint32_t getBaseBankSize(uint8_t code) {
+    switch (code) {
+    case XENIUM_BANK_BOOTLOADER:
+    case XENIUM_BANK_PROMETHEOS2:
+    case XENIUM_BANK_SLOT1_256K:
+    case XENIUM_BANK_SLOT2_256K:
+    case XENIUM_BANK_SLOT3_256K:
+    case XENIUM_BANK_SLOT4_256K:
+    case XENIUM_BANK_UPPER_256K_A:
+    case XENIUM_BANK_UPPER_256K_B:
         return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS1) {
+    case XENIUM_BANK_PROMETHEOS1:
+    case XENIUM_BANK_SLOT1_512K:
+    case XENIUM_BANK_SLOT2_512K:
+    case XENIUM_BANK_UPPER_512K_B:
         return 512 * 1024;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS2) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT1_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT2_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT3_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT4_256K) {
-        return 256 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT1_512K) {
-        return 512 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT2_512K) {
-        return 512 * 1024;
-    }
-    if (bank == XENIUM_BANK_SLOT1_1024K) {
+    case XENIUM_BANK_SLOT1_1024K:
+    case XENIUM_BANK_UPPER_1024K:
         return 1024 * 1024;
     }
     return 0;
 }
 
-uint32_t modchipXenium::getBankMemOffset(uint8_t bank) {
-    if (bank == XENIUM_BANK_SLOT1_256K) {
+uint32_t getBaseBankMemOffset(uint8_t code) {
+    switch (code) {
+    case XENIUM_BANK_SLOT1_256K:
+    case XENIUM_BANK_SLOT1_512K:
+    case XENIUM_BANK_SLOT1_1024K:
         return 0x000000;
-    }
-    if (bank == XENIUM_BANK_SLOT2_256K) {
+    case XENIUM_BANK_SLOT2_256K:
         return 0x040000;
-    }
-    if (bank == XENIUM_BANK_SLOT3_256K) {
+    case XENIUM_BANK_SLOT3_256K:
+    case XENIUM_BANK_SLOT2_512K:
         return 0x080000;
-    }
-    if (bank == XENIUM_BANK_SLOT4_256K) {
+    case XENIUM_BANK_SLOT4_256K:
         return 0x0c0000;
-    }
-    if (bank == XENIUM_BANK_SLOT1_512K) {
-        return 0x000000;
-    }
-    if (bank == XENIUM_BANK_SLOT2_512K) {
-        return 0x080000;
-    }
-    if (bank == XENIUM_BANK_SLOT1_1024K) {
-        return 0x000000;
-    }
-    if (bank == XENIUM_BANK_BOOTLOADER) {
-        return 0x180000;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS1) {
+    case XENIUM_BANK_PROMETHEOS1:
+    case XENIUM_BANK_UPPER_1024K:
+    case XENIUM_BANK_UPPER_256K_A:
         return 0x100000;
-    }
-    if (bank == XENIUM_BANK_PROMETHEOS2) {
+    case XENIUM_BANK_UPPER_256K_B:
+        return 0x140000;
+    case XENIUM_BANK_BOOTLOADER:
+    case XENIUM_BANK_UPPER_512K_B:
+        return 0x180000;
+    case XENIUM_BANK_PROMETHEOS2:
         return 0x1c0000;
     }
     return 0;
+}
+
+} // namespace
+
+uint32_t modchipXenium::getBankSize(uint8_t bank) {
+    if ((bank & XENIUM_BANK_EXT_FLAG) != 0 && mIs4mb == false) {
+        return 0;
+    }
+    uint8_t code = bank & 0x0f;
+    if ((code == XENIUM_BANK_UPPER_256K_A || code == XENIUM_BANK_UPPER_256K_B || code == XENIUM_BANK_UPPER_512K_B) &&
+        mHasExtWindows == false) {
+        return 0;
+    }
+    return getBaseBankSize(bank & 0x0f);
+}
+
+uint32_t modchipXenium::getBankMemOffset(uint8_t bank) {
+    uint32_t extOffset = (bank & XENIUM_BANK_EXT_FLAG) != 0 ? 0x200000 : 0;
+    return extOffset + getBaseBankMemOffset(bank & 0x0f);
 }
 
 uint32_t modchipXenium::getBankStartOffset(uint8_t bank) {
@@ -156,7 +242,45 @@ uint8_t modchipXenium::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     if (id == 0 && slots == 4) {
         return XENIUM_BANK_SLOT1_1024K;
     }
+    if (mIs4mb == false || id < 4) {
+        return 0;
+    }
+    // Slots 4-7: the extra 2MB's first 1MB, same bank codes as slots 0-3 with bit 7 set.
+    if (id < 8) {
+        uint8_t bank = getBankFromIdAndSlots(id - 4, slots);
+        return bank == 0 ? 0 : (uint8_t)(XENIUM_BANK_EXT_FLAG | bank);
+    }
+    // Slots 8-11: the extra 2MB's second 1MB, reached through the system bank codes.
+    // A lone 256K bank at slot 8 or 9, or 512K at slots 10-11, needs the CPLD slot windows (codes 0x0D - 0x0F).
+    if (id == 8 && slots == 1 && mHasExtWindows) {
+        return XENIUM_BANK_EXT_SLOT5_256K;
+    }
+    if (id == 9 && slots == 1 && mHasExtWindows) {
+        return XENIUM_BANK_EXT_SLOT6_256K;
+    }
+    if (id == 8 && slots == 2) {
+        return XENIUM_BANK_EXT_SLOT3_512K;
+    }
+    if (id == 10 && slots == 2 && mHasExtWindows) {
+        return XENIUM_BANK_EXT_SLOT4_512K;
+    }
+    if (id == 10 && slots == 1) {
+        return XENIUM_BANK_EXT_SLOT7_256K;
+    }
+    if (id == 11 && slots == 1) {
+        return XENIUM_BANK_EXT_SLOT8_256K;
+    }
+    if (id == 8 && slots == 4) {
+        return XENIUM_BANK_EXT_SLOT2_1024K;
+    }
     return 0;
+}
+
+bool modchipXenium::isValidSlot(uint8_t id, uint8_t slots) {
+    // Slots 0-3 are the standard 1MB user area and slots 4-7 the first 1MB of the extra 2MB,
+    // both take any aligned bank size. Slots 8-11 can only hold a 256K bank at 8 or 9, or a 512K bank
+    // at 10-11, with the CPLD slot windows.
+    return getBankFromIdAndSlots(id, slots) != 0;
 }
 
 utils::dataContainer* modchipXenium::readBank(uint8_t bank, bool is_backup) {
@@ -274,7 +398,7 @@ bool modchipXenium::verifyBank(uint8_t bank, utils::dataContainer* dataContainer
 }
 
 uint8_t modchipXenium::getFlashBankCount(bool recovery) {
-    return recovery ? 0 : 7;
+    return recovery ? 0 : (mIs4mb ? 9 : 7);
 }
 
 uint8_t modchipXenium::getFlashBank(bool recovery, uint8_t bank) {
@@ -286,6 +410,8 @@ uint8_t modchipXenium::getFlashBank(bool recovery, uint8_t bank) {
         XENIUM_BANK_BOOTLOADER,
         XENIUM_BANK_PROMETHEOS1,
         XENIUM_BANK_PROMETHEOS2,
+        XENIUM_BANK_EXT_SLOT1_1024K,
+        XENIUM_BANK_EXT_SLOT2_1024K,
     };
     return recovery ? 0 : banks[bank];
 }
@@ -299,6 +425,8 @@ bankType modchipXenium::getFlashBankType(bool recovery, uint8_t bank) {
         bankTypeSystem,
         bankTypeSystem,
         bankTypeSystem,
+        bankTypeUser,
+        bankTypeUser,
     };
     return recovery ? bankTypeUser : banks[bank];
 }
@@ -589,18 +717,41 @@ void modchipXenium::setBank(uint8_t bank) {
     displaySPI2PARXenium::getInstance()->setBankValue(bank);
     uint8_t spi = displaySPI2PARXenium::getInstance()->getSpiValue();
     outputByte(XENIUM_REGISTER_BANKING, (spi | bank));
+    // OpenXenium CPLDs have been seen to drop a bank write (4MB bring up: two in a row at boot),
+    // which leaves the flash window on the previous bank, so a following erase / write would hit
+    // the wrong bank. Read the bank back and write it again until it sticks. Bit 7 only reads
+    // back on 4MB CPLDs, older ones always read it as 1.
+    uint8_t mask = mIs4mb ? (XENIUM_BANK_EXT_FLAG | 0x0f) : 0x0f;
+    for (int retry = 0; retry < 5; retry++) {
+        if ((inputByte(XENIUM_REGISTER_BANKING) & mask) == (bank & mask)) {
+            break;
+        }
+        utils::debugPrint("Xenium bank write %02X dropped, retrying\n", bank);
+        outputByte(XENIUM_REGISTER_BANKING, (spi | bank));
+    }
     LeaveCriticalSection(&mMutex);
 }
 
 uint8_t modchipXenium::getBank() {
     EnterCriticalSection(&mMutex);
-    uint8_t bank = (inputByte(XENIUM_REGISTER_BANKING) & 0x0f);
+    uint8_t bank = (inputByte(XENIUM_REGISTER_BANKING) & (XENIUM_BANK_EXT_FLAG | 0x0f));
     displaySPI2PARXenium::getInstance()->setBankValue(bank);
     LeaveCriticalSection(&mMutex);
     return bank;
 }
 
 bool modchipXenium::isEraseMemOffset(uint32_t memOffset) {
+    if (mIs4mb) {
+        // MX29LV320ET style top boot: 64K sectors everywhere except the top 64K of the chip,
+        // which is the top of the standard layout (A21 high) and is eight 8K sectors.
+        if (memOffset >= 0x1f0000 && memOffset <= 0x1fffff) {
+            return (memOffset % 8192) == 0;
+        }
+        if (memOffset <= 0x3fffff) {
+            return (memOffset % 65536) == 0;
+        }
+        return false;
+    }
     if (memOffset >= 0x000000 && memOffset <= 0x1effff) {
         return (memOffset % 65536) == 0;
     }
@@ -624,10 +775,71 @@ bool modchipXenium::isProtectedMemOffset(uint32_t memOffset) {
 }
 
 bool modchipXenium::isSettingsMemOffset(uint32_t memOffset) {
+    // Must match XENIUM_SETTINGS_OFFSET (0x1f8000), so a PrometheOS update keeps the bank list.
     if (memOffset >= 0x1f8000 && memOffset <= 0x1f9fff) {
         return true;
     }
     return false;
+}
+
+// The CPLD check goes first, it also selects the bootloader bank so the flash id comes from the Xenium.
+bool modchipXenium::detect4mb() {
+    return detect4mbCpld() && detect4mbFlash();
+}
+
+// Selects the bootloader bank with bit 7 clear and reads 0xEF back into value. True if it reads back as
+// written, which only 4MB CPLDs do. The CPLD can miss an LPC cycle: the first 0xEF read after an XBE is
+// launched has been seen to return 0xFF, and bank writes have been dropped. So one bad answer proves
+// nothing, only give up after several.
+bool modchipXenium::selectBootloaderBank(uint8_t& value) {
+    for (int retry = 0; retry < 5; retry++) {
+        outputByte(XENIUM_REGISTER_BANKING, (uint8_t)(XENIUM_SPI_IDLE | XENIUM_BANK_BOOTLOADER));
+        value = inputByte(XENIUM_REGISTER_BANKING);
+        if ((value & (XENIUM_BANK_EXT_FLAG | 0x0f)) == XENIUM_BANK_BOOTLOADER) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 4MB OpenXenium CPLDs read 0xEF bit 7 back as written (A21 select). Older CPLDs, and genuine
+// Xeniums with the recovery switch off, always read it as 1. Selecting the bootloader bank with
+// bit 7 clear is what PrometheOS runs in anyway, so this changes nothing on any CPLD.
+bool modchipXenium::detect4mbCpld() {
+    uint8_t value = 0;
+    bool result = selectBootloaderBank(value);
+    utils::debugPrint("Xenium CPLD 4MB support %s\n", result ? "yes" : "no");
+    return result;
+}
+
+// CPLDs with the extra slot windows (codes 0x0D - 0x0F) read 0xEF bit 6 as 1, earlier ones as 0. Only
+// trusted from a read that also passes the 4MB test, nothing is known about bit 6 on a genuine Xenium
+// and a missed read (0xFF) has it set.
+bool modchipXenium::detectExtWindowsCpld() {
+    uint8_t value = 0;
+    bool result = selectBootloaderBank(value) && (value & XENIUM_CPLD_EXT_WINDOWS_BIT) != 0;
+    utils::debugPrint("Xenium CPLD extra slot windows (0x0D - 0x0F) %s\n", result ? "yes" : "no");
+    return result;
+}
+
+// Identifies the flash by its JEDEC manufacturer / device id (byte mode, id at 0x00 / 0x02).
+// Only 32Mbit TOP boot chips count: the 4MB erase map expects the small sectors at the top of the
+// chip, where the standard layout's settings live. Bottom boot parts (MX29LV320EB 0xA8,
+// AM29LV320DB 0xF9, M29W320DB 0xCB) have their small sectors at the start of the extra 2MB instead.
+// A 4MB chip only works with the A21 OpenXenium CPLD, see detect4mbCpld().
+bool modchipXenium::detect4mbFlash() {
+    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
+
+    uint8_t manuf = 0;
+    uint8_t devid = 0;
+    readXeniumFlashIds(lpcMemMap, manuf, devid);
+
+    bool result = (manuf == 0xC2 && devid == 0xA7) || // Macronix MX29LV320T / MX29LV320ET
+                  (manuf == 0x01 && devid == 0xF6) || // AMD / Spansion AM29LV320DT, S29AL032D (top)
+                  (manuf == 0x04 && devid == 0xF6) || // Fujitsu MBM29LV320TE
+                  (manuf == 0x20 && devid == 0xCA);   // ST / Numonyx M29W320DT
+    utils::debugPrint("Xenium flash id %02X:%02X, 4MB top boot %s\n", manuf, devid, result ? "yes" : "no");
+    return result;
 }
 
 bool modchipXenium::sectorErase(uint32_t offset) {

@@ -92,6 +92,33 @@ uint64_t WINAPI flashUpdate::process(void* param) {
         return 0;
     }
 
+    // A 4MB Xenium image for an external programmer (prometheos-xenium-4mb.bin) is in chip order,
+    // with the standard 2MB in the upper half. Flash and backups here use the software view, the
+    // standard 2MB first. Writing a chip order image as is would erase the bootloader, so swap the
+    // halves when the first one is blank and the second is not.
+    if (mRecovery == false && context::getModchipType() == modchipTypeXenium4mb && flashData->size == (4 * 1024 * 1024)) {
+        const uint32_t half = 2 * 1024 * 1024;
+        bool lowerBlank = true;
+        bool upperBlank = true;
+        for (uint32_t i = 0; i < half; i++) {
+            if ((uint8_t)flashData->data[i] != 0xff) {
+                lowerBlank = false;
+                break;
+            }
+        }
+        for (uint32_t i = half; i < flashData->size; i++) {
+            if ((uint8_t)flashData->data[i] != 0xff) {
+                upperBlank = false;
+                break;
+            }
+        }
+        if (lowerBlank == true && upperBlank == false) {
+            utils::debugPrint("Xenium 4MB chip order image, swapping halves\n");
+            memcpy(flashData->data, flashData->data + half, half);
+            memset(flashData->data + half, 0xff, half);
+        }
+    }
+
     uint8_t banks = context::getModchip()->getFlashBankCount(mRecovery);
     for (uint8_t i = 0; i < banks; i++) {
         EnterCriticalSection(&data->mutex);

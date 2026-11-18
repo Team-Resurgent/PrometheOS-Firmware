@@ -89,9 +89,9 @@ uint64_t WINAPI flashBank::process(void* param) {
 
     uint8_t bankId = 0;
 
-    uint8_t slotsNeeded = (uint8_t)(bankData->size >> 18);
-    settingsManager::optimizeBanks(slotsNeeded);
-    if (settingsManager::tryGetFreeBank(slotsNeeded, bankId) == false) {
+    uint8_t imageSlots = (uint8_t)(bankData->size >> 18);
+    utils::dataContainer* flashData = NULL;
+    if (settingsManager::tryPrepareBank(bankData, bankId, flashData) == false) {
         setResponse(data, flashBankNotEnoughSlots);
         delete (bankData);
         return 0;
@@ -100,28 +100,26 @@ uint64_t WINAPI flashBank::process(void* param) {
     bool verified = false;
     for (int attempt = 0; attempt < 3 && !verified; attempt++) {
         if (attempt == 0) {
-            settingsManager::markUnchangedSectors(bankId, bankData);
+            settingsManager::markUnchangedSectors(bankId, flashData);
         }
 
         setResponse(data, flashBankErasing);
-        settingsManager::eraseBank(bankId, bankData->size);
+        settingsManager::eraseBank(bankId, flashData->size);
 
         setResponse(data, flashBankWriting);
-        settingsManager::writeBank(bankId, bankData, data->bankName, data->ledColor);
+        settingsManager::writeBank(bankId, flashData, data->bankName, data->ledColor, imageSlots);
         modchip::clearUnchangedSectors();
 
         setResponse(data, flashBankVerifying);
-        verified = settingsManager::verifyBank(bankId, bankData);
+        verified = settingsManager::verifyBank(bankId, flashData);
     }
 
-    if (!verified) {
-        setResponse(data, flashBankVerificationFailed);
-        delete (bankData);
-        return 0;
+    if (flashData != bankData) {
+        delete (flashData);
     }
-
-    setResponse(data, flashBankDone);
     delete (bankData);
+
+    setResponse(data, verified ? flashBankDone : flashBankVerificationFailed);
 
     return 0;
 }

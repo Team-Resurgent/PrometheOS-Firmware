@@ -440,21 +440,24 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
             element = element->next;
         }
 
-        uint8_t slotsNeeded = (uint8_t)(formPart->body->size >> 18);
-        settingsManager::optimizeBanks(slotsNeeded);
+        uint8_t imageSlots = (uint8_t)(formPart->body->size >> 18);
 
         bool flashSuccess = false;
 
         uint8_t bankId = 0;
-        if (settingsManager::tryGetFreeBank(slotsNeeded, bankId)) {
+        utils::dataContainer* flashData = NULL;
+        if (settingsManager::tryPrepareBank(formPart->body, bankId, flashData)) {
             for (int attempt = 0; attempt < 3 && !flashSuccess; attempt++) {
                 if (attempt == 0) {
-                    settingsManager::markUnchangedSectors(bankId, formPart->body);
+                    settingsManager::markUnchangedSectors(bankId, flashData);
                 }
-                settingsManager::eraseBank(bankId, formPart->body->size);
-                settingsManager::writeBank(bankId, formPart->body, bankName == NULL ? "Unknown" : bankName, ledColor);
+                settingsManager::eraseBank(bankId, flashData->size);
+                settingsManager::writeBank(bankId, flashData, bankName == NULL ? "Unknown" : bankName, ledColor, imageSlots);
                 modchip::clearUnchangedSectors();
-                flashSuccess = settingsManager::verifyBank(bankId, formPart->body);
+                flashSuccess = settingsManager::verifyBank(bankId, flashData);
+            }
+            if (flashData != formPart->body) {
+                delete (flashData);
             }
         }
 
@@ -968,7 +971,7 @@ void __cdecl main() {
     //}
 
 #ifdef XENIUM
-    context::setModchipType(modchipTypeXenium);
+    context::setModchipType(modchipXenium::detect4mb() ? modchipTypeXenium4mb : modchipTypeXenium);
 #elif XECUTER
     context::setModchipType(modchipTypeXecuter);
 #elif XCHANGER
