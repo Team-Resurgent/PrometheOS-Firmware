@@ -19,6 +19,26 @@ HANDLE mListenThreadHandle;
 HttpOnGetCallback mOnGetCallback;
 HttpOnPostCallback mOnPostCallback;
 HttpOnResponseSentCallback mOnResponseSentCallback;
+
+// Sizes here come from the network, so unlike the dataContainer constructors this returns NULL on failure
+utils::dataContainer* tryCreateContainer(const char* source, uint32_t size, uint32_t copySize) {
+    if (size == 0xFFFFFFFF || copySize > size) {
+        return NULL;
+    }
+    char* data = (char*)malloc(size + 1);
+    if (data == NULL) {
+        return NULL;
+    }
+    if (copySize > 0) {
+        memcpy(data, source, copySize);
+    }
+    data[size] = 0;
+
+    utils::dataContainer* result = new utils::dataContainer();
+    result->data = data;
+    result->size = size;
+    return result;
+}
 } // namespace
 
 bool WINAPI httpServer::listenThread(LPVOID lParam) {
@@ -241,11 +261,23 @@ void httpServer::refresh() {
 
         if (status == 1) {
             const int available_data_size = socketUtility::getAvailableDataSize(current_client->socket);
-            if (available_data_size > 0) {
+            if (available_data_size <= 0) {
+                // Readable with no data means the client closed, keep the socket only if a response is still to be sent
+                if (current_client->dataOut == NULL) {
+                    const int result = socketUtility::endBrokerSocket(current_client->socket);
+                    if (result == EXIT_FAILURE) {
+                        utils::debugPrint("Error: Socket end failed: %i\n", WSAGetLastError());
+                    }
+                    current_client->socket = INVALID_SOCKET;
+                }
+            } else {
                 if (current_client->requestBody == NULL) {
                     utils::debugPrint("Body size = %lu\n", available_data_size);
 
-                    utils::dataContainer* dataContainer = new utils::dataContainer(available_data_size);
+                    utils::dataContainer* dataContainer = tryCreateContainer(NULL, available_data_size, 0);
+                    if (dataContainer == NULL) {
+                        continue;
+                    }
 
                     const int bytes_received = socketUtility::receiveSocketData(
                         current_client->socket, dataContainer->data, available_data_size);
@@ -268,22 +300,47 @@ void httpServer::refresh() {
                     pointerVector<char*>* contentLengthParts =
                         getHeaderValueParts(current_client->requestBody->headers, "Content-Length:");
                     if (contentLengthParts->count() == 1) {
-                        current_client->contentLength = stringUtility::toInt(contentLengthParts->get(0));
+                        const int contentLength = stringUtility::toInt(contentLengthParts->get(0));
+                        if (contentLength < 0) {
+                            current_client->dataOut = generateResponse(400, "Invalid Content-Length");
+                        } else {
+                            current_client->contentLength = contentLength;
+                        }
                     }
 
                     if (current_client->contentLength > 0) {
+                        // Never take more than the declared length, the body buffer is sized from it
                         uint32_t bytesToCopy = available_data_size - index;
-                        current_client->dataIn = new utils::dataContainer(
+                        if (bytesToCopy > current_client->contentLength) {
+                            bytesToCopy = current_client->contentLength;
+                        }
+                        current_client->dataIn = tryCreateContainer(
                             dataContainer->data + index, current_client->contentLength, bytesToCopy);
-                        current_client->totalReceived = bytesToCopy;
+                        if (current_client->dataIn == NULL) {
+                            current_client->dataOut = generateResponse(413, "Request too large");
+                        } else {
+                            current_client->totalReceived = bytesToCopy;
+                        }
                     }
 
                     delete (dataContainer);
                     delete (contentLengthParts);
                 } else {
                     uint32_t used = current_client->totalReceived;
+                    uint32_t remaining = current_client->dataIn == NULL ? 0 : current_client->contentLength - used;
+                    if (remaining == 0) {
+                        // Discard anything sent beyond the declared length
+                        char discard[512];
+                        socketUtility::receiveSocketData(current_client->socket, discard, sizeof(discard));
+                        continue;
+                    }
+
+                    uint32_t bytesToReceive = available_data_size;
+                    if (bytesToReceive > remaining) {
+                        bytesToReceive = remaining;
+                    }
                     const int bytes_received = socketUtility::receiveSocketData(
-                        current_client->socket, (char*)(&current_client->dataIn->data[used]), available_data_size);
+                        current_client->socket, (char*)(&current_client->dataIn->data[used]), bytesToReceive);
                     if (bytes_received == -1) {
                         continue;
                     }
@@ -508,6 +565,11 @@ utils::dataContainer* httpServer::processPost(RequestBody* requestBody, utils::d
 
     boundaryDelimiter = stringUtility::formatString("--%s", boundary);
 
+    if (input == NULL || input->size < strlen(boundaryDelimiter)) {
+        postResponse = generateResponse(400, "Invalid request body");
+        goto cleanup;
+    }
+
     formParts = new pointerVector<FormPart*>(true);
 
     uint32_t index = stringUtility::find(input->data, input->size, 0, boundaryDelimiter, false);
@@ -522,8 +584,19 @@ utils::dataContainer* httpServer::processPost(RequestBody* requestBody, utils::d
             break;
         }
 
+        if (index - startPos < 2) {
+            delete (formHeaders);
+            postResponse = generateResponse(400, "Invalid form data");
+            goto cleanup;
+        }
+
         uint32_t bodyLength = (index - startPos) - 2;
-        utils::dataContainer* formData = new utils::dataContainer(input->data + startPos, bodyLength, bodyLength);
+        utils::dataContainer* formData = tryCreateContainer(input->data + startPos, bodyLength, bodyLength);
+        if (formData == NULL) {
+            delete (formHeaders);
+            postResponse = generateResponse(413, "Request too large");
+            goto cleanup;
+        }
 
         FormPart* formPart = new FormPart(formHeaders, formData);
         formParts->add(formPart);
