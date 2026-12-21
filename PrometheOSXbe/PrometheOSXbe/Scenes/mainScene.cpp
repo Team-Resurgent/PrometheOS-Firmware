@@ -4,6 +4,7 @@
 #include "launchScene.h"
 
 #include "..\context.h"
+#include "..\modchipXenium.h"
 #include "..\drawing.h"
 #include "..\component.h"
 #include "..\ssfn.h"
@@ -49,6 +50,8 @@ void mainScene::update() {
 
         if (mSelectedControl == 0) {
             if (context::getModchipType() == modchipTypeXenium) {
+                context::setModchipType(modchipTypeXenium4mb);
+            } else if (context::getModchipType() == modchipTypeXenium4mb) {
                 context::setModchipType(modchipTypeXecuter);
             } else if (context::getModchipType() == modchipTypeXecuter) {
                 context::setModchipType(modchipTypeAladdin1mb);
@@ -132,6 +135,9 @@ void mainScene::render() {
         component::button(mSelectedControl == 0, false, "Modchip: Dummy", 193, yPos, 322, 30);
     } else if (context::getModchipType() == modchipTypeXenium) {
         component::button(mSelectedControl == 0, false, "Modchip: Xenium", 193, yPos, 322, 30);
+    } else if (context::getModchipType() == modchipTypeXenium4mb) {
+        component::button(mSelectedControl == 0, false,
+            mNo4mbCpld ? "Modchip: Xenium 4MB *" : "Modchip: Xenium 4MB", 193, yPos, 322, 30);
     } else if (context::getModchipType() == modchipTypeXecuter) {
         component::button(mSelectedControl == 0, false, "Modchip: Xecuter", 193, yPos, 322, 30);
     } else if (context::getModchipType() == modchipTypeAladdin1mb) {
@@ -182,6 +188,11 @@ void mainScene::render() {
     if (mNeedsBypass == true && (context::getModchipType() == modchipTypeSmartxx || context::getModchipType() == modchipTypeSmartxxOpx)) {
         drawing::drawBitmapStringAligned(context::getBitmapFontSmall(),
             "* Hot-Swap and Press \xC2\xA3 to Attempt Unlock.", theme::getFooterTextColor(), horizAlignmentCenter, 40,
+            theme::getFooterY() - 30, 640);
+    }
+    if (mNo4mbCpld == true && context::getModchipType() == modchipTypeXenium4mb) {
+        drawing::drawBitmapStringAligned(context::getBitmapFontSmall(),
+            "* CPLD Has No 4MB Support, Use Xenium Instead.", theme::getFooterTextColor(), horizAlignmentCenter, 40,
             theme::getFooterY() - 30, 640);
     }
 #endif
@@ -261,6 +272,12 @@ uint8_t mainScene::smartxxGetManId() {
 
 void mainScene::refreshBypass() {
     mNeedsBypass = needsBypass();
+#ifdef TOOLS
+    // A 4MB layout on a CPLD that ignores bank bit 7 would write the extra 2MB over the standard banks.
+    mNo4mbCpld = context::getModchipType() == modchipTypeXenium4mb && modchipXenium::detect4mbCpld() == false;
+#else
+    mNo4mbCpld = false;
+#endif
     context::setIsSmartxxSysconUnlocked(!mNeedsBypass);
 }
 

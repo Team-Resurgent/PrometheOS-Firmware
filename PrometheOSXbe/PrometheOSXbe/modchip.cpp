@@ -1,6 +1,7 @@
 #include "modchip.h"
 #include "xboxInternals.h"
 #include "globalTypes.h"
+#include "modchipXenium.h"
 
 #include <conio.h>
 
@@ -16,9 +17,15 @@ modchipType modchip::detectModchip() {
     // Let's do a dummy read to prime X3, otherwise ID commands won't work after a hotswap
     ((volatile uint8_t*)LPC_MEMORY_BASE)[0];
 
-    if (inputByte(0xEE) == 0x55)
+    // 0xEE always reads 0x55 on a Xenium, but the CPLD can miss the first read after an XBE is launched.
+    bool isXenium = false;
+    for (int retry = 0; retry < 5 && isXenium == false; retry++) {
+        isXenium = inputByte(0xEE) == 0x55;
+    }
+    if (isXenium)
     {
-    	return modchipTypeXenium;
+        // Same CPLD register set either way, the flash chip ID tells a 4MB OpenXenium apart.
+        return modchipXenium::detect4mb() ? modchipTypeXenium4mb : modchipTypeXenium;
     }
     if (inputByte(0xf500) == 0xE1) {
         return modchipTypeXecuter;

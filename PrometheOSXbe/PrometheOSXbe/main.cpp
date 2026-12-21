@@ -908,7 +908,7 @@ void __cdecl main() {
     //}
 
 #ifdef XENIUM
-    context::setModchipType(modchipTypeXenium);
+    context::setModchipType(modchipXenium::detect4mb() ? modchipTypeXenium4mb : modchipTypeXenium);
 #elif XECUTER
     context::setModchipType(modchipTypeXecuter);
 #elif XCHANGER

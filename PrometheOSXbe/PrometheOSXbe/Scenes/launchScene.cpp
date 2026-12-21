@@ -173,6 +173,24 @@ void launchScene::render() {
                     free(nibble);
                 }
             }
+            if ((context::getModchipType() == modchipTypeXenium || context::getModchipType() == modchipTypeXenium4mb) &&
+                bankDetails->category == bankCategoryFlash) {
+                // Where the bios lives, as 1 based 256K slot numbers, and its own size (a mirrored
+                // bios fills a bigger bank, imageSlots is the original size, 0 on older settings).
+                bankInfo bankInfo = settingsManager::getBankInfo(bankDetails->id);
+                if (bankInfo.slots > 0) {
+                    uint32_t first = (uint32_t)bankDetails->id + 1;
+                    uint32_t imageSlots = bankInfo.imageSlots > 0 ? bankInfo.imageSlots : bankInfo.slots;
+                    uint32_t imageKb = imageSlots * 256;
+                    char* size = imageKb >= 1024 ? stringUtility::formatString("%iMB", imageKb / 1024)
+                                                 : stringUtility::formatString("%iKB", imageKb);
+                    char* where = bankInfo.slots == 1 ? stringUtility::formatString("Slot %i", first)
+                                                      : stringUtility::formatString("Slots %i-%i", first, first + bankInfo.slots - 1);
+                    bankName = stringUtility::formatString(bankDetails->autoBoot ? "* %s - %s (%s) *" : "%s - %s (%s)", bankDetails->name, where, size);
+                    free(where);
+                    free(size);
+                }
+            }
 #ifndef TOOLS
             if (bankName == NULL && bankDetails->category == bankCategorySdCard) {
                 char* launchPath = settingsManager::getSdCardLaunchPath();

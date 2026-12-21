@@ -57,6 +57,11 @@ namespace PrometheOSPacker
                     Package.PackageXenium("Xenium");
                     return;
                 }
+                if (args[1].Equals("Tools", StringComparison.CurrentCultureIgnoreCase))
+                {
+                    Package.PackageTools();
+                    return;
+                }
                 Console.WriteLine($"--package-only does not support '{args[1]}' yet.");
                 return;
             }
