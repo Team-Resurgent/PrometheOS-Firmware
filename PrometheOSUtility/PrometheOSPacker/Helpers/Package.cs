@@ -114,13 +114,13 @@ namespace PrometheOSPacker.Helpers
 
             if (modchip.Equals("Smartxx", StringComparison.CurrentCultureIgnoreCase))
             {
-                Array.Copy(prometheosSource, 0x100000, firmware, 0, 256 * 1024);
+                Array.Copy(prometheosSource, 0x1c0000, firmware, 0, 256 * 1024);
                 return firmware;
             }
 
             if (modchip.Equals("SmartxxOpx", StringComparison.CurrentCultureIgnoreCase))
             {
-                Array.Copy(prometheosSource, 0x100000, firmware, 0, 256 * 1024);
+                Array.Copy(prometheosSource, 0x1c0000, firmware, 0, 256 * 1024);
                 return firmware;
             }
 
@@ -133,7 +133,7 @@ namespace PrometheOSPacker.Helpers
             var promethosToolsXbePath = Path.GetFullPath($"..\\PrometheOSXbe\\PrometheOSXbe\\Release-Tools\\PrometheOS-Tools.xbe", slnFolder);
             var tools = File.ReadAllBytes(promethosToolsXbePath);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-tools.xbe"), tools);
         }
@@ -159,7 +159,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(promethosxbeBank, 512 * 1024, firmware, 0x1e0000, 96 * 1024);
             Array.Copy(prometheos, 0, firmware, 0x180000, prometheos.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -184,7 +184,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(promethosxbeBank, 0, firmware, 0x040000, promethosxbeBank.Length);
             Array.Copy(prometheos, 0, firmware, 0x000000, prometheos.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -210,7 +210,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(prometheos, 0, firmware, 0x0C0000, prometheos.Length);
 
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -235,7 +235,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(promethosxbeBank, 0, firmware, 0x110000, (768 - 64) * 1024);
             Array.Copy(prometheos, 0, firmware, 0x1c0000, prometheos.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -260,7 +260,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(promethosxbeBank, 0, firmware, 0x200000, (1024 - 64) * 1024);
             Array.Copy(prometheos, 0, firmware, 0x1c0000, prometheos.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -287,7 +287,7 @@ namespace PrometheOSPacker.Helpers
             var modxo = File.ReadAllBytes($"modxo-{variant}.bin");
             Array.Copy(modxo, 0, firmware, 0x000000, modxo.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}-{variant.ToLower()}.bin"), firmware);
 
@@ -333,7 +333,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(promethosxbeBank, 0, firmware, 0x000000, 508 * 1024);
             Array.Copy(prometheos, 0, firmware, 0x0C0000, prometheos.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -358,7 +358,7 @@ namespace PrometheOSPacker.Helpers
             Array.Copy(promethosxbeBank, 0, firmware, 0x140000, (768 - 36) * 1024);
             Array.Copy(prometheos, 0, firmware, 0x100000, prometheos.Length);
 
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
             Directory.CreateDirectory(buildPath);
             File.WriteAllBytes(Path.Combine(buildPath, $"prometheos-{modchip.ToLower()}.bin"), firmware);
         }
@@ -366,7 +366,7 @@ namespace PrometheOSPacker.Helpers
         public static void FtpXeniumOS()
         {
             var slnFolder = Utility.GetSlnFolder();
-            var buildPath = Path.Combine(slnFolder, "Build");
+            var buildPath = Path.GetFullPath("..\\Build", slnFolder);
 
             try
             {

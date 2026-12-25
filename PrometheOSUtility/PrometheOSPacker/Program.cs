@@ -49,22 +49,6 @@ namespace PrometheOSPacker
                 return;
             }
 
-            Console.WriteLine("Updating submodules...");
-            var submoduleProcess = Process.Start(new ProcessStartInfo
-            {
-                FileName = "git",
-                Arguments = "submodule update --recursive --remote",
-                WorkingDirectory = Utility.GetRepoRoot(),
-                UseShellExecute = false,
-            });
-            submoduleProcess?.WaitForExit();
-            if (submoduleProcess?.ExitCode != 0)
-            {
-                Console.WriteLine("Failed to update submodules.");
-                return;
-            }
-            Console.WriteLine();
-
             var version = "V1.0.17";
 
             var modchips = new[]
