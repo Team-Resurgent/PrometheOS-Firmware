@@ -46,7 +46,7 @@ uint32_t crc32::calculate(uint32_t fileHandle) {
     uint8_t* buffer = (uint8_t*)malloc(65535);
     uint32_t bytesRead = 0;
     while (true) {
-        if (fileSystem::fileRead(fileHandle, (char*)buffer, 65535, bytesRead)) {
+        if (fileSystem::fileRead(fileHandle, (char*)buffer, 65535, bytesRead) == false) {
             free(buffer);
             return 0;
         }
