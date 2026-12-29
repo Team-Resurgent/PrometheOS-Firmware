@@ -1,9 +1,9 @@
 #include "hddInfo.h"
 
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
-#include "..\XKUtils\XKEEPROM.h"
-#include "..\XKUtils\XKHDD.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
+#include "../XKUtils/XKEEPROM.h"
+#include "../XKUtils/XKHDD.h"
 
 namespace {
 HANDLE mThread;

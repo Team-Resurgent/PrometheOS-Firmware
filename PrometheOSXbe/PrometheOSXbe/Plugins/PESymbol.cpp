@@ -1,8 +1,8 @@
 #include "PESymbol.h"
 #include "PEProcess.h"
 
-#include "..\utils.h"
-#include "..\xboxInternals.h"
+#include "../utils.h"
+#include "../xboxinternals.h"
 
 #include <string.h>
 #include <malloc.h>

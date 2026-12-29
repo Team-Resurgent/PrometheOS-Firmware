@@ -4,7 +4,7 @@
 #include "ftpServer.h"
 #include "httpServer.h"
 #include "settingsManager.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 void network::init() {
     if ((XNetGetEthernetLinkStatus() & XNET_ETHERNET_LINK_ACTIVE) > 0 && context::getNetworkInitialized() == false) {

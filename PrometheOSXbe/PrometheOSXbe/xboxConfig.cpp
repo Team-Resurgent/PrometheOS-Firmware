@@ -3,8 +3,8 @@
 #include "stringUtility.h"
 #include "utils.h"
 #include "context.h"
-#include "XKUtils\XKHDD.h"
-#include "XKUtils\XKEEPROM.h"
+#include "XKUtils/XKHDD.h"
+#include "XKUtils/XKEEPROM.h"
 
 namespace {
 ULONG mVideoFlags;

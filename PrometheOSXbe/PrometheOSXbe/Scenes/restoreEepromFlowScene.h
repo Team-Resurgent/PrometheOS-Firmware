@@ -4,7 +4,7 @@
 #include "filePickerScene.h"
 #include "restoreEepromScene.h"
 
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 
 class restoreEepromFlowScene : public scene {
   public:

@@ -1,15 +1,15 @@
 #include "integerInputScene.h"
 #include "sceneManager.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../theme.h"
 
 integerInputScene::integerInputScene(const char* title, const char* label, unsigned int initialValue, unsigned int maxValue) {
     mSelectedControl = 0;

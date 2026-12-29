@@ -1,13 +1,13 @@
 #include "hddPasswordScene.h"
 #include "sceneManager.h"
 
-#include "..\theme.h"
-#include "..\utils.h"
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\inputManager.h"
-#include "..\stringUtility.h"
+#include "../theme.h"
+#include "../utils.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../inputManager.h"
+#include "../stringUtility.h"
 
 hddPasswordScene::hddPasswordScene() {
     mSelectedControl = 0;

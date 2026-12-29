@@ -2,16 +2,16 @@
 #include "sceneManager.h"
 #include "audioSettingsScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\inputManager.h"
-#include "..\ssfn.h"
-#include "..\xboxConfig.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\theme.h"
-#include "..\rtcManager.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../inputManager.h"
+#include "../ssfn.h"
+#include "../xboxConfig.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../theme.h"
+#include "../rtcManager.h"
 
 rtcScene::rtcScene() {
     bool doRtc = settingsManager::getRtcEnable() == true && xboxConfig::getHasXRtc() == true;

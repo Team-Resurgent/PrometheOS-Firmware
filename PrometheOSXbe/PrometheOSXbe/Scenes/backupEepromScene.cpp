@@ -3,17 +3,17 @@
 #include "mainScene.h"
 #include "removeScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxConfig.h"
-#include "..\theme.h"
-#include "..\fileSystem.h"
-#include "..\XKUtils\XKEEPROM.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxConfig.h"
+#include "../theme.h"
+#include "../fileSystem.h"
+#include "../XKUtils/XKEEPROM.h"
 
 backupEepromScene::backupEepromScene() {
     mProgress = strdup("Ready");

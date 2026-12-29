@@ -2,7 +2,7 @@
 
 #include <xtl.h>
 
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 typedef struct XboxPartitionTableEntry {
     UCHAR Name[16];

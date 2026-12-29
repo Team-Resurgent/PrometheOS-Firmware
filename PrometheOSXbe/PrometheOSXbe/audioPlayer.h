@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "utils.h"
 
 typedef struct audioContainer {

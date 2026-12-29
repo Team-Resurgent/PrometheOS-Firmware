@@ -1,14 +1,14 @@
 #include "flashBankScene.h"
 #include "sceneManager.h"
 
-#include "..\drawing.h"
-#include "..\ssfn.h"
-#include "..\component.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
-#include "..\settingsManager.h"
-#include "..\theme.h"
-#include "..\Threads\flashBank.h"
+#include "../drawing.h"
+#include "../ssfn.h"
+#include "../component.h"
+#include "../fileSystem.h"
+#include "../utils.h"
+#include "../settingsManager.h"
+#include "../theme.h"
+#include "../Threads/flashBank.h"
 
 flashBankScene::flashBankScene(const char* filePath, const char* bankName, uint8_t ledColor) {
     mProgress = strdup("");

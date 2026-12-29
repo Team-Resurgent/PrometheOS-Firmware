@@ -4,7 +4,7 @@
 
 #include <xtl.h>
 
-#include "..\utils.h"
+#include "../utils.h"
 
 enum sceneItemEnum {
     sceneItemGenericScene,

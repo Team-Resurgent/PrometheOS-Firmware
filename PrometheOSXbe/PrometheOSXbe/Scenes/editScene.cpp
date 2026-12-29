@@ -4,15 +4,15 @@
 #include "videoSettingsScene.h"
 #include "mainScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\alignment.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../alignment.h"
+#include "../theme.h"
 
 editScene::editScene() {
     mSelectedControl = 0;

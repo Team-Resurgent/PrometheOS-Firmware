@@ -4,23 +4,23 @@
 #include "videoSettingsScene.h"
 #include "mainScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\stringUtility.h"
-#include "..\driveManager.h"
-#include "..\fileSystem.h"
-#include "..\pointerVector.h"
-#include "..\theme.h"
-#include "..\Threads\driveMounter.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../stringUtility.h"
+#include "../driveManager.h"
+#include "../fileSystem.h"
+#include "../pointerVector.h"
+#include "../theme.h"
+#include "../Threads/driveMounter.h"
 
-#include "..\sdcard.h"
+#include "../sdcard.h"
 #ifndef TOOLS
-#include "..\settingsManager.h"
-#include "..\Threads\lcdRender.h"
-#include "..\globalDefines.h"
+#include "../settingsManager.h"
+#include "../Threads/lcdRender.h"
+#include "../globalDefines.h"
 #endif
 
 namespace {

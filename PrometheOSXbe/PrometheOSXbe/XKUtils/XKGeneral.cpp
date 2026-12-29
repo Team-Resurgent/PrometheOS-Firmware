@@ -53,7 +53,7 @@ Reason: Prepared for Public Release
 */
 
 #include <stdio.h>
-#include "xkgeneral.h"
+#include "XKGeneral.h"
 
 XKGeneral::XKGeneral(void) {
 }

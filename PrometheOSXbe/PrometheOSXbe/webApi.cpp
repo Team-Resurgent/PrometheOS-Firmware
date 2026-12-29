@@ -1,6 +1,6 @@
 #include "webApi.h"
 
-#include "Threads\driveMounter.h"
+#include "Threads/driveMounter.h"
 #include "context.h"
 #include "cpu_gpu.h"
 #include "driveManager.h"
@@ -14,7 +14,7 @@
 #include "utils.h"
 #include "xboxConfig.h"
 #include "xboxinternals.h"
-#include "XKUtils\XKEEPROM.h"
+#include "XKUtils/XKEEPROM.h"
 
 namespace {
 

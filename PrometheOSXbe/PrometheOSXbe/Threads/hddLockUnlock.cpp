@@ -1,11 +1,11 @@
 #include "hddLockUnlock.h"
 
-#include "..\utils.h"
-#include "..\context.h"
-#include "..\xboxInternals.h"
-#include "..\XKUtils\XKEEPROM.h"
-#include "..\XKUtils\XKHDD.h"
-#include "..\hddVscUnlocker.h"
+#include "../utils.h"
+#include "../context.h"
+#include "../xboxinternals.h"
+#include "../XKUtils/XKEEPROM.h"
+#include "../XKUtils/XKHDD.h"
+#include "../hddVscUnlocker.h"
 
 namespace {
 HANDLE mThread;

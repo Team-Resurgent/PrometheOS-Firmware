@@ -1,9 +1,9 @@
 #include "PEProcess.h"
 #include "PESymbol.h"
 
-#include "..\utils.h"
-#include "..\fileSystem.h"
-#include "..\xboxInternals.h"
+#include "../utils.h"
+#include "../fileSystem.h"
+#include "../xboxinternals.h"
 
 #include <malloc.h>
 #include <fstream>

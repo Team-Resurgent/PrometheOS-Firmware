@@ -1,14 +1,14 @@
 #include "flashBackupScene.h"
 #include "sceneManager.h"
 
-#include "..\drawing.h"
-#include "..\ssfn.h"
-#include "..\component.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
-#include "..\theme.h"
-#include "..\stringUtility.h"
-#include "..\Threads\flashBackup.h"
+#include "../drawing.h"
+#include "../ssfn.h"
+#include "../component.h"
+#include "../fileSystem.h"
+#include "../utils.h"
+#include "../theme.h"
+#include "../stringUtility.h"
+#include "../Threads/flashBackup.h"
 
 flashBackupScene::flashBackupScene(bool recovery) {
     mProgress = strdup("");

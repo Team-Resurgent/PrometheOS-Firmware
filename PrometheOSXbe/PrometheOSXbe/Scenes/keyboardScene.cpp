@@ -5,15 +5,15 @@
 #include "audioSettingsScene.h"
 #include "mainScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../theme.h"
 
 keyboardScene::keyboardScene(uint32_t maxLen, const char* title, const char* label, const char* text) {
     mSelectedControl = 33;

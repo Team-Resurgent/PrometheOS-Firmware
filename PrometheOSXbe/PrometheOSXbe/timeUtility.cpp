@@ -1,5 +1,5 @@
 #include "timeUtility.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include <time.h>
 
 uint64_t timeUtility::getMillisecondsNow() {

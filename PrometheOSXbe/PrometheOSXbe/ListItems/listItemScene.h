@@ -1,7 +1,7 @@
 #pragma once
 
 #include "listItem.h"
-#include "..\Scenes\sceneManager.h"
+#include "../Scenes/sceneManager.h"
 
 class listItemScene;
 

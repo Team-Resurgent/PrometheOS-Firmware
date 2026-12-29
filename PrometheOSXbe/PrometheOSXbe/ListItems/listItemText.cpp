@@ -1,7 +1,7 @@
 #include "listItemText.h"
-#include "..\stringUtility.h"
-#include "..\Scenes\keyboardScene.h"
-#include "..\utils.h"
+#include "../stringUtility.h"
+#include "../Scenes/keyboardScene.h"
+#include "../utils.h"
 
 static void onClosingCallback(sceneResult result, void* context, scene* caller) {
     if (result != sceneResultDone) {

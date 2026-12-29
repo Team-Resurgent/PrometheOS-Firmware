@@ -1,10 +1,10 @@
 #include "flashBackup.h"
 
-#include "..\xboxInternals.h"
-#include "..\context.h"
-#include "..\stringUtility.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
+#include "../xboxinternals.h"
+#include "../context.h"
+#include "../stringUtility.h"
+#include "../fileSystem.h"
+#include "../utils.h"
 
 namespace {
 HANDLE mThread;

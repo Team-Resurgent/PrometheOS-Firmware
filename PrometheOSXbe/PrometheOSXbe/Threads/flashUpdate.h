@@ -1,7 +1,7 @@
 #pragma once
 
-#include "..\xboxInternals.h"
-#include "..\modchip.h"
+#include "../xboxinternals.h"
+#include "../modchip.h"
 
 class flashUpdate {
   public:

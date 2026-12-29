@@ -1,8 +1,8 @@
 #include "hddFormat.h"
 
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
-#include "..\harddrive.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
+#include "../harddrive.h"
 
 namespace {
 HANDLE mThread;

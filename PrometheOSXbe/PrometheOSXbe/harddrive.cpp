@@ -3,7 +3,7 @@
 #include "stringUtility.h"
 #include "utils.h"
 #include "driveManager.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 bool harddrive::formatDrive(int harddrive) {
     XboxPartitionTable table;

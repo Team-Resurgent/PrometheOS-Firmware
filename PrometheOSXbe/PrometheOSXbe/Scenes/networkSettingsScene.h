@@ -3,8 +3,8 @@
 #include "scene.h"
 #include "keypadScene.h"
 
-#include "..\xboxInternals.h"
-#include "..\settingsManager.h"
+#include "../xboxinternals.h"
+#include "../settingsManager.h"
 
 class networkSettingsScene : public scene {
   public:

@@ -47,7 +47,7 @@ Reason: Prepared 0.2 for Public Release
 #pragma once
 
 #include <xtl.h>
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 
 #ifdef _DEBUG
 #define OUTPUT_DEBUG_STRING(s) OutputDebugStringA(s)

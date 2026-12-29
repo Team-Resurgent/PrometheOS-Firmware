@@ -1,16 +1,16 @@
 #include "menuScene.h"
 #include "sceneManager.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxConfig.h"
-#include "..\theme.h"
-#include "..\audioPlayer.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxConfig.h"
+#include "../theme.h"
+#include "../audioPlayer.h"
 
 menuScene::menuScene(const char* title, const char* subTitle, pointerVector<utils::intContainer*>* sceneItems) {
     mSelectedControl = 0;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "alignment.h"
 #include "pointerVector.h"
 

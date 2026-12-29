@@ -1,5 +1,5 @@
 #include "displayPythiaModxo.h"
-#include "..\pythia.h"
+#include "../pythia.h"
 
 static displayDriver* mInstance = NULL;
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "modchip.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 #ifndef TOOLS
 #include "settingsManager.h"

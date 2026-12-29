@@ -1,5 +1,5 @@
 #include "listItemScene.h"
-#include "..\Scenes\frontLedSelectorScene.h"
+#include "../Scenes/frontLedSelectorScene.h"
 
 listItemScene::listItemScene(int id, const char* name, sceneItemEnum sceneItem, const char* description, void* context,
     ListItemSceneGetValueCallback listItemSceneGetValueCallback,

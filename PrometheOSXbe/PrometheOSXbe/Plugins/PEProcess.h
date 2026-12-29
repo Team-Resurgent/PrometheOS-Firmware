@@ -1,6 +1,6 @@
 #pragma once
 
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 
 #define IMAGE_NUMBEROF_DIRECTORY_ENTRIES 16
 #define IMAGE_SIZEOF_SHORT_NAME 8

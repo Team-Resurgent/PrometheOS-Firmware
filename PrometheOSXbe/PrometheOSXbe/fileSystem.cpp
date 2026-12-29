@@ -1,5 +1,5 @@
 #include "fileSystem.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "stringUtility.h"
 #include "driveManager.h"
 #include "pointerMap.h"

@@ -2,9 +2,9 @@
 
 #include "scene.h"
 
-#include "..\utils.h"
-#include "..\Threads\flashBank.h"
-#include "..\xboxInternals.h"
+#include "../utils.h"
+#include "../Threads/flashBank.h"
+#include "../xboxinternals.h"
 
 class flashBankScene : public scene {
   public:

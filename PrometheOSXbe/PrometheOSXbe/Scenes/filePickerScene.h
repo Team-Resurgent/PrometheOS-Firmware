@@ -2,8 +2,8 @@
 
 #include "scene.h"
 
-#include "..\pointerVector.h"
-#include "..\fileSystem.h"
+#include "../pointerVector.h"
+#include "../fileSystem.h"
 
 enum filePickerType {
     filePickerTypeBios = 0,

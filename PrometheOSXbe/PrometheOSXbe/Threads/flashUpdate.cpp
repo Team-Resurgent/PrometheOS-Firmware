@@ -1,12 +1,12 @@
 #include "flashUpdate.h"
 
-#include "..\modchip.h"
-#include "..\modchipXenium.h"
-#include "..\context.h"
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
+#include "../modchip.h"
+#include "../modchipXenium.h"
+#include "../context.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
+#include "../fileSystem.h"
+#include "../utils.h"
 
 namespace {
 HANDLE mThread;

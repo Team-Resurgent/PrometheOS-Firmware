@@ -3,15 +3,15 @@
 #include "restoreEepromScene.h"
 #include "filePickerScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\fileSystem.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../fileSystem.h"
 
 void restoreEepromFlowScene::onFilePickerClosingCallback(sceneResult result, void* context, scene* scene) {
     restoreEepromFlowScene* self = (restoreEepromFlowScene*)context;

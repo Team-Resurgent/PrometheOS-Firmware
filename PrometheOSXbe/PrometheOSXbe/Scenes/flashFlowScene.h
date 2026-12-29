@@ -6,7 +6,7 @@
 #include "ledColorSelectorScene.h"
 #include "flashBankScene.h"
 
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 
 class flashFlowScene : public scene {
   public:

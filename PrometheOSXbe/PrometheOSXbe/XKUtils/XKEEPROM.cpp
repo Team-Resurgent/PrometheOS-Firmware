@@ -66,10 +66,10 @@ Reason: Prepared for Public Release
 
 */
 
-#include "xkeeprom.h"
+#include "XKEEPROM.h"
 
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
 
 /* Default Constructor using a Blank eeprom image... */
 XKEEPROM::XKEEPROM() {
