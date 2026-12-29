@@ -6,10 +6,6 @@
 
 namespace {
 
-extern "C" ULONG __stdcall HalReadWritePCISpace(
-    ULONG Bus, ULONG Slot, ULONG Offset,
-    PVOID Buffer, ULONG Length, BOOLEAN Write);
-
 static __forceinline ULONG PciSlot(ULONG device, ULONG function)
 {
     return (device << 5) | (function & 0x7);

@@ -28,7 +28,7 @@ void finishDriveMountThreadIfNeeded() {
 }
 
 char* getPrimaryDriveModel() {
-    const char* model = HalDiskModelNumber->Buffer ? HalDiskModelNumber->Buffer : "";
+    const char* model = HalDiskModelNumber.Buffer ? HalDiskModelNumber.Buffer : "";
     char* diskModelNumberString = stringUtility::formatString("%s", model);
     char* diskModelNumber = stringUtility::trim(diskModelNumberString, ' ');
     free(diskModelNumberString);
@@ -36,7 +36,7 @@ char* getPrimaryDriveModel() {
 }
 
 char* getPrimaryDriveSerial() {
-    const char* serial = HalDiskSerialNumber->Buffer ? HalDiskSerialNumber->Buffer : "";
+    const char* serial = HalDiskSerialNumber.Buffer ? HalDiskSerialNumber.Buffer : "";
     char* diskSerialNumberString = stringUtility::formatString("%s", serial);
     char* diskSerialNumber = stringUtility::trim(diskSerialNumberString, ' ');
     free(diskSerialNumberString);

@@ -78,21 +78,6 @@ Reason: Prepared 0.2 for Public Release
 #define DriveZ "\\??\\Z:"
 #define DeviceZ "\\Device\\Harddisk0\\Partition5"
 
-typedef CONST SHORT CSHORT;
-
-struct XBOX_KRNL_VERSION {
-    WORD Major;
-    WORD Minor;
-    WORD Build;
-};
-
-// Unicode STRING
-typedef struct _STRINGX {
-    USHORT Length;
-    USHORT MaximumLength;
-    PSTR Buffer;
-} UNICODE_STRING, *PUNICODE_STRING, ANSI_STRING, *PANSI_STRING;
-
 // for use with IOCTL
 // typedef struct _IO_STATUS_BLOCK {
 //     union
@@ -199,7 +184,6 @@ XBOXAPI VOID WINAPI HalEnableSecureTrayEject(VOID);
 // Some important Kernel exported Variables
 // extern "C" XBOXAPI LPVOID XepDefaultImagePath;
 // extern "C" XBOXAPI LPVOID XepLoaderLock;
-extern "C" XBOXAPI LPVOID XboxHardwareInfo;
 // extern "C" XBOXAPI LPVOID KeHasQuickBooted;
 // extern "C" XBOXAPI LPVOID ObpDosDevicesDriveLetterMap;
 // extern "C" XBOXAPI LPVOID XepDataTableEntry;
@@ -220,6 +204,4 @@ extern "C" XBOXAPI LPVOID ObpIoDevicesDirectoryObject;
 extern "C" XBOXAPI LPVOID ExpCdRomBootROMStringBuffer; // IdexCdRomDeviceNameBuffer;
 // extern "C" XBOXAPI LPVOID LaunchDataPage;
 //  extern "C" XBOXAPI LPVOID XboxBootFlags;
-extern "C" XBOXAPI LPVOID XboxKrnlVersion;
-extern "C" XBOXAPI LPVOID XboxEEPROMKey;
 // extern "C" XBOXAPI LPVOID XboxHDKey;

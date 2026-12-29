@@ -36,13 +36,13 @@ const uint32_t crctable[256] = {0x00000000, 0x77073096, 0xEE0E612C, 0x990951BA, 
 }
 
 uint32_t crc32::calculate(const uint8_t* buffer, uint32_t size) {
-    unsigned long crc = 0xffffffff;
+    uint32_t crc = 0xffffffff;
     calculate(buffer, size, crc);
     return crc ^ 0xffffffff;
 }
 
 uint32_t crc32::calculate(uint32_t fileHandle) {
-    unsigned long crc = 0xffffffff;
+    uint32_t crc = 0xffffffff;
     uint8_t* buffer = (uint8_t*)malloc(65535);
     uint32_t bytesRead = 0;
     while (true) {

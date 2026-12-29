@@ -26,6 +26,22 @@ pointerMap<audioContainer*>* mAudioContainerMap;
 LPDIRECTSOUND8 mDirectSoundDevice;
 uint32_t mUniqueSoundId;
 bool mPause;
+
+unsigned char* loadFile(const char* path, int* size) {
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+        return NULL;
+    DWORD len = GetFileSize(h, NULL), got = 0;
+    unsigned char* data = (len == 0 || len == INVALID_FILE_SIZE) ? NULL : (unsigned char*)malloc(len);
+    if (data && (!ReadFile(h, data, len, &got, NULL) || got != len)) {
+        free(data);
+        data = NULL;
+    }
+    CloseHandle(h);
+    *size = (int)len;
+    return data;
+}
+
 CRITICAL_SECTION mPlayerMutex;
 } // namespace
 
@@ -111,8 +127,11 @@ uint64_t WINAPI audioPlayer::process(void* param) {
     bool repeat = container->repeat;
 
     int error;
-    stb_vorbis* vorbis = stb_vorbis_open_filename(container->filePath, &error, NULL);
+    int fileSize = 0;
+    unsigned char* fileData = loadFile(container->filePath, &fileSize);
+    stb_vorbis* vorbis = fileData ? stb_vorbis_open_memory(fileData, fileSize, &error, NULL) : NULL;
     if (vorbis == NULL) {
+        free(fileData);
         mAudioContainerMap->removeKey(container->id);
         return 0;
     }
@@ -161,9 +180,9 @@ uint64_t WINAPI audioPlayer::process(void* param) {
     mixBins.lpMixBinVolumePairs = mixBinVolumePair;
     directSoundStream->SetMixBins(&mixBins);
 
-    uint32_t* packetStatus = (uint32_t*)malloc(AUDIO_PACKETS * sizeof(uint32_t));
+    DWORD* packetStatus = (DWORD*)malloc(AUDIO_PACKETS * sizeof(uint32_t));
     memset(packetStatus, 0, AUDIO_PACKETS * sizeof(uint32_t));
-    uint32_t* completedSize = (uint32_t*)malloc(AUDIO_PACKETS * sizeof(uint32_t));
+    DWORD* completedSize = (DWORD*)malloc(AUDIO_PACKETS * sizeof(uint32_t));
     memset(completedSize, 0, AUDIO_PACKETS * sizeof(uint32_t));
 
     char* decodeBuffer = (char*)malloc(AUDIO_PACKETS * AUDIO_OUTPUT_BUF_SIZE);
@@ -233,6 +252,7 @@ uint64_t WINAPI audioPlayer::process(void* param) {
     free(completedSize);
     free(decodeBuffer);
     stb_vorbis_close(vorbis);
+    free(fileData);
 
     utils::debugPrint("Sound %i ending\n", container->id);
 

@@ -47,6 +47,7 @@
 #pragma warning(disable : 4820)
 #endif
 
+#include <inttypes.h>
 #include <stddef.h>
 #include <string.h>
 

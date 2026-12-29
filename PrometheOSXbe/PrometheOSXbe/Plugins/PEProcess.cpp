@@ -6,7 +6,16 @@
 #include "../xboxinternals.h"
 
 #include <malloc.h>
-#include <fstream>
+#include <stdio.h>
+struct pefile {
+    HANDLE h;
+    pefile(const char* path) { h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL); }
+    bool is_open() const { return h != INVALID_HANDLE_VALUE; }
+    void close() { if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); h = INVALID_HANDLE_VALUE; } }
+    void seekg(long off, int whence) { SetFilePointer(h, off, NULL, whence == SEEK_END ? FILE_END : whence == SEEK_CUR ? FILE_CURRENT : FILE_BEGIN); }
+    long tellg() { return (long)SetFilePointer(h, 0, NULL, FILE_CURRENT); }
+    void read(char* p, size_t n) { DWORD g = 0; ReadFile(h, p, (DWORD)n, &g, NULL); }
+};
 
 PEObject_t* PEProcess::PE_Alloc() {
     PEObject_t* PEObject = (PEObject_t*)malloc(sizeof(PEObject_t));
@@ -38,7 +47,7 @@ void PEProcess::PE_Free(PEObject_t* PEObject) {
 }
 
 PEObject_t* PEProcess::PE_Load(const char* filepath) {
-    std::ifstream file(filepath, std::ios::binary);
+    pefile file(filepath);
     if (!file.is_open()) {
         utils::debugPrint("PE Loader: Unable to open image file.\n");
         return NULL;
@@ -56,9 +65,9 @@ PEObject_t* PEProcess::PE_Load(const char* filepath) {
         return NULL;
     }
 
-    file.seekg(0, std::ios::end);
-    std::streampos fileSize = file.tellg();
-    file.seekg(0, std::ios::beg);
+    file.seekg(0, SEEK_END);
+    long fileSize = file.tellg();
+    file.seekg(0, SEEK_SET);
 
     PEObject->ImageSize = fileSize;
 
@@ -94,7 +103,7 @@ PEObject_t* PEProcess::PE_Load(const char* filepath) {
         return NULL;
     }
 
-    file.seekg(PEObject->DOSHeader->e_lfanew, std::ios::beg);
+    file.seekg(PEObject->DOSHeader->e_lfanew, SEEK_SET);
     file.read((char*)PEObject->NTHeader, sizeof(XIMAGE_NT_HEADERS32));
     if (PEObject->NTHeader->Signature != IMAGE_NT_SIGNATURE) {
         utils::debugPrint(
@@ -121,7 +130,7 @@ PEObject_t* PEProcess::PE_Load(const char* filepath) {
 
     memset(PEObject->HModule, 0, PEObject->NTHeader->OptionalHeader.SizeOfImage);
 
-    file.seekg(0, std::ios::beg);
+    file.seekg(0, SEEK_SET);
     file.read((char*)PEObject->HModule, PEObject->NTHeader->OptionalHeader.SizeOfHeaders);
 
     utils::debugPrint("PE Loader [%s]: Image 0x%08x.\n", filename, (uint32_t)PEObject->HModule);
@@ -147,7 +156,7 @@ PEObject_t* PEProcess::PE_Load(const char* filepath) {
     for (int i = 0; i < PEObject->NTHeader->FileHeader.NumberOfSections; i++) {
         utils::debugPrint("PE Loader [%s]: Section header found '%s'.\n", filename, PEObject->SectionHeader[i].Name);
         if (PEObject->SectionHeader[i].SizeOfRawData) {
-            file.seekg(PEObject->SectionHeader[i].PointerToRawData, std::ios::beg);
+            file.seekg(PEObject->SectionHeader[i].PointerToRawData, SEEK_SET);
             file.read(((char*)PEObject->HModule) + PEObject->SectionHeader[i].VirtualAddress,
                 PEObject->SectionHeader[i].SizeOfRawData);
         }

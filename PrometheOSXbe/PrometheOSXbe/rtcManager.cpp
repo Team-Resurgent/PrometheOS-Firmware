@@ -121,12 +121,12 @@ void rtcManager::setXboxDateTime(rtcDateTime dateTime) {
 
     FILETIME utcFileTime;
     LocalFileTimeToFileTime(&localFileTime, &utcFileTime);
-    NtSetSystemTime(&utcFileTime, NULL);
+    NtSetSystemTime((PLARGE_INTEGER)&utcFileTime, NULL);
 }
 
 rtcDateTime rtcManager::getXboxDateTime() {
     FILETIME utcFileTime;
-    KeQuerySystemTime(&utcFileTime);
+    KeQuerySystemTime((PLARGE_INTEGER)&utcFileTime);
 
     FILETIME localFileTime;
     FileTimeToLocalFileTime(&utcFileTime, &localFileTime);
