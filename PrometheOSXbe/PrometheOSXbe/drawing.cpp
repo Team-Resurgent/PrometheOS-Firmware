@@ -414,14 +414,9 @@ void drawing::measureBitmapString(bitmapFont* font, const char* message, int* wi
         char* nextCharPos = currentCharPos;
         uint32_t unicode = ssfn_utf8(&nextCharPos);
 
-        int32_t length = nextCharPos - currentCharPos;
-        char* currentChar = (char*)malloc(length + 1);
-        memcpy(currentChar, currentCharPos, length);
-        currentChar[length] = 0;
-
         currentCharPos = nextCharPos;
 
-        if (stringUtility::equals(currentChar, "\n", false) == true) {
+        if (unicode == '\n') {
             xPos = 0;
             yPos += font->lineHeight;
             continue;
@@ -436,7 +431,6 @@ void drawing::measureBitmapString(bitmapFont* font, const char* message, int* wi
 
         xPos = xPos + rect->width + font->spacing;
         xPosMax = max(xPosMax, xPos);
-        free(currentChar);
     }
 
     if (width != NULL) {
