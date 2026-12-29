@@ -852,9 +852,23 @@ bool WINAPI ftpServer::connectionThread(uint64_t sCmd) {
                 char* newVirtual = resolveRelative(currentVirtual, pszParam);
                 char* ftpPath = driveManager::mapFtpPath(newVirtual);
 
+                // Look up by drive name only
+                char* colon = strchr(ftpPath, ':');
+                if (colon != NULL) {
+                    *colon = 0;
+                }
+
                 uint64_t totalFree;
                 if (driveManager::getTotalFreeNumberOfBytes(ftpPath, totalFree) == true) {
-                    socketSendString(sCmd, "213 %llu\r\n", totalFree);
+                    // _vsnprintf does not support %llu
+                    char digits[21];
+                    int index = sizeof(digits) - 1;
+                    digits[index] = 0;
+                    do {
+                        digits[--index] = (char)('0' + totalFree % 10);
+                        totalFree /= 10;
+                    } while (totalFree != 0);
+                    socketSendString(sCmd, "213 %s\r\n", &digits[index]);
                 } else {
                     socketSendString(sCmd, "550 \"%s\": not found.\r\n", pszParam);
                 }
