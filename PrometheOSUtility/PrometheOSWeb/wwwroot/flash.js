@@ -129,7 +129,7 @@ async function upload()
 
     var data = new FormData();
     data.append('file', file.files[0]);
-    data.append('body', "{\"ledColor\":" + ledColorState + ",\"bankName\":\"" + name.value + "\"}");
+    data.append('body', "{\"ledColor\":" + ledColorState + ",\"bankName\":" + JSON.stringify(name.value) + "}");
     await fetch("/api/upload", {
         method: 'POST',
         body: data
