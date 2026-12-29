@@ -138,11 +138,14 @@ void cerbiosIniHelper::parseConfigLine(cerbiosConfig* configData, char* param1, 
         else if (currentChar == ';') {
             break;
         }
-        if (paramLengths[paramIndex] > 255) {
+        if (paramLengths[paramIndex] >= 255) {
             continue;
         }
         params[paramIndex][paramLengths[paramIndex]] = currentChar;
         paramLengths[paramIndex] = paramLengths[paramIndex] + 1;
+    }
+    if (paramIndex > 1) {
+        return;
     }
     params[paramIndex][paramLengths[paramIndex]] = 0;
 
