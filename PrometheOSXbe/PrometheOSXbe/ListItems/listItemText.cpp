@@ -24,6 +24,9 @@ listItemText::listItemText(int id, const char* name, int maxLen, void* context,
     mListItemTextSetValueCallback = listItemTextSetValueCallback;
 }
 
+listItemText::~listItemText() {
+}
+
 listItemType listItemText::getType() {
     return LISTITEM_TEXT;
 }
