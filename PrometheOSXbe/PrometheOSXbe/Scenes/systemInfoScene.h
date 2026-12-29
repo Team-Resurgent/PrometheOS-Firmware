@@ -1,7 +1,7 @@
 #pragma once
 
 #include "scene.h"
-#include "..\pointerVector.h"
+#include "../pointerVector.h"
 
 enum systemInfoCategoryEnum {
     systemInfoCategoryConsole = 0,

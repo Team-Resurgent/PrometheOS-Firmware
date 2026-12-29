@@ -4,7 +4,7 @@
 
 #include <xtl.h>
 
-#include "..\utils.h"
+#include "../utils.h"
 
 enum sceneItemEnum {
     sceneItemGenericScene,
@@ -76,7 +76,7 @@ typedef struct sceneContainer {
     void* context;
     SceneOnClosingCallback onSceneClosingCallback;
 
-    sceneContainer(sceneItemEnum sceneItem, scene* scene, const char* description, void* context = NULL,
+    sceneContainer(sceneItemEnum sceneItem, class scene* scene, const char* description, void* context = NULL,
         SceneOnClosingCallback onSceneClosingCallback = NULL) {
         this->sceneItem = sceneItem;
         this->scene = scene;

@@ -4,14 +4,14 @@
 #include "flashUpdateScene.h"
 #include "audioSettingsScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\fileSystem.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../fileSystem.h"
 
 void flashUpdateFlowScene::onFilePickerClosingCallback(sceneResult result, void* context, scene* scene) {
     flashUpdateFlowScene* self = (flashUpdateFlowScene*)context;

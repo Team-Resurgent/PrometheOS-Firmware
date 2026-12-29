@@ -1,10 +1,10 @@
 #pragma once
 
 #include "utils.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "globalTypes.h"
-#include "DisplayDrivers\displayDriver.h"
-#include "DisplayDrivers\displayFactory.h"
+#include "DisplayDrivers/displayDriver.h"
+#include "DisplayDrivers/displayFactory.h"
 
 #ifndef TOOLS
 #include "settingsManager.h"

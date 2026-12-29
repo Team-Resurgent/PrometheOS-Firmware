@@ -1,11 +1,11 @@
 #include "flashBank.h"
 
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
-#include "..\fileSystem.h"
-#include "..\crc32.h"
-#include "..\utils.h"
-#include "..\settingsManager.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
+#include "../fileSystem.h"
+#include "../crc32.h"
+#include "../utils.h"
+#include "../settingsManager.h"
 
 namespace {
 HANDLE mThread;

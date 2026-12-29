@@ -4,7 +4,7 @@
 #include "math.h"
 #include "pointerMap.h"
 #include "modchip.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 #include <string>
 

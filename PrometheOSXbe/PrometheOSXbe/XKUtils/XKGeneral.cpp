@@ -52,8 +52,9 @@ Reason: Prepared for Public Release
 
 */
 
+#include <ctype.h>
 #include <stdio.h>
-#include "xkgeneral.h"
+#include "XKGeneral.h"
 
 XKGeneral::XKGeneral(void) {
 }
@@ -107,7 +108,7 @@ void XKGeneral::MixedStrToDecStr(LPSTR StringData, LPDWORD StrLen, CHAR Base, BO
     strupr(sData);
 
     for (DWORD i = 0; i < dwSize; i++) {
-        LPSTR ChrOffset = strchr((LPCSTR)&DecChars, *(sData + i));
+        LPSTR ChrOffset = (LPSTR)strchr((LPCSTR)&DecChars, *(sData + i));
         if ((ChrOffset != NULL) && ((ChrOffset - (LPSTR)&DecChars) <= Base - 1)) {
             memcpy(StringData + currentOffset, ChrOffset, 1);
             currentOffset++;
@@ -221,8 +222,8 @@ void XKGeneral::StripEnclosedChars(LPSTR sString, LPDWORD strLen, CHAR EncloseCh
     strcpy((LPSTR)tmpString, sString);
     ZeroMemory(sString, *strLen);
 
-    LPSTR tmpFirst = strchr((LPCSTR)tmpString, EncloseChar);
-    LPSTR tmpLast = strrchr((LPCSTR)tmpString, EncloseChar);
+    LPSTR tmpFirst = (LPSTR)strchr((LPCSTR)tmpString, EncloseChar);
+    LPSTR tmpLast = (LPSTR)strrchr((LPCSTR)tmpString, EncloseChar);
 
     // check if Null, if null then just beginning of string..
     tmpFirst = (tmpFirst != NULL) ? tmpFirst + 1 : (LPSTR)tmpString;

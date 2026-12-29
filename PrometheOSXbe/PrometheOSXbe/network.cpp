@@ -4,7 +4,7 @@
 #include "ftpServer.h"
 #include "httpServer.h"
 #include "settingsManager.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 void network::init() {
     if ((XNetGetEthernetLinkStatus() & XNET_ETHERNET_LINK_ACTIVE) > 0 && context::getNetworkInitialized() == false) {
@@ -49,19 +49,19 @@ void network::configure() {
 
     uint32_t ipAddress =
         settingsManager::getNetworkMode() == networkModeStatic ? settingsManager::getNetworkAddress() : 0;
-    uint32_t* ip = isXboxVersion2 ? &netConfigParams.V2_IP : &netConfigParams.V1_IP;
+    DWORD* ip = isXboxVersion2 ? &netConfigParams.V2_IP : &netConfigParams.V1_IP;
     if (*ip != ipAddress) {
         *ip = ipAddress;
         isDirty = true;
     }
 
-    uint32_t* subnet = isXboxVersion2 ? &netConfigParams.V2_Subnetmask : &netConfigParams.V1_Subnetmask;
+    DWORD* subnet = isXboxVersion2 ? &netConfigParams.V2_Subnetmask : &netConfigParams.V1_Subnetmask;
     if (*subnet != settingsManager::getNetworkSubnet()) {
         *subnet = settingsManager::getNetworkSubnet();
         isDirty = true;
     }
 
-    uint32_t* gateway = isXboxVersion2 ? &netConfigParams.V2_Defaultgateway : &netConfigParams.V1_Defaultgateway;
+    DWORD* gateway = isXboxVersion2 ? &netConfigParams.V2_Defaultgateway : &netConfigParams.V1_Defaultgateway;
     if (*gateway != settingsManager::getNetworkGateway()) {
         *gateway = settingsManager::getNetworkGateway();
         isDirty = true;
@@ -69,13 +69,13 @@ void network::configure() {
 
     if (settingsManager::getNetworkMode() == networkModeStatic ||
         settingsManager::getNetworkMode() == networkModeDynamicManualDns) {
-        uint32_t* primaryDns = isXboxVersion2 ? &netConfigParams.V2_DNS1 : &netConfigParams.V1_DNS1;
+        DWORD* primaryDns = isXboxVersion2 ? &netConfigParams.V2_DNS1 : &netConfigParams.V1_DNS1;
         if (*primaryDns != settingsManager::getNetworkPrimaryDns()) {
             *primaryDns = settingsManager::getNetworkPrimaryDns();
             isDirty = true;
         }
 
-        uint32_t* secondaryDns = isXboxVersion2 ? &netConfigParams.V2_DNS2 : &netConfigParams.V1_DNS2;
+        DWORD* secondaryDns = isXboxVersion2 ? &netConfigParams.V2_DNS2 : &netConfigParams.V1_DNS2;
         if (*secondaryDns != settingsManager::getNetworkSecondaryDns()) {
             *secondaryDns = settingsManager::getNetworkSecondaryDns();
             isDirty = true;

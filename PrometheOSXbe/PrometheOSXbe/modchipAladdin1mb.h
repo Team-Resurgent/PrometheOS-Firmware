@@ -1,7 +1,7 @@
 #pragma once
 
 #include "modchip.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "settingsManager.h"
 
 class modchipAladdin1mb : public modchip {

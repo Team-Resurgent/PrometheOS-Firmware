@@ -2,7 +2,7 @@
 
 #include "scene.h"
 
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 
 class flashUpdateFlowScene : public scene {
   public:

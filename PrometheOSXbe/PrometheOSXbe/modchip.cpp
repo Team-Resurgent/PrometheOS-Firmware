@@ -1,5 +1,5 @@
 #include "modchip.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "globalTypes.h"
 
 #include <conio.h>

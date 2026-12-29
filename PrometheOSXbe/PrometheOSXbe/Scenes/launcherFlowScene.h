@@ -3,7 +3,7 @@
 #include "scene.h"
 #include "filePickerScene.h"
 
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 
 class launcherFlowScene : public scene {
   public:

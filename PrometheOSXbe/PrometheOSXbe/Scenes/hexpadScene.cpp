@@ -2,14 +2,14 @@
 #include "sceneManager.h"
 #include "mainScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../theme.h"
 
 hexpadScene::hexpadScene(hexpadType hexpadType, const char* title, const char* label, const char* text) {
     mSelectedControl = 17;

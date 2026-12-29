@@ -84,7 +84,7 @@ Reason: Prepared for Public Release
 #include "XKHDD.h"
 #include "XKRC4.h"
 #include "XKSHA1.h"
-#include "..\xboxInternals.h"
+#include "../xboxinternals.h"
 #include <conio.h>
 
 XKHDD::XKHDD() {

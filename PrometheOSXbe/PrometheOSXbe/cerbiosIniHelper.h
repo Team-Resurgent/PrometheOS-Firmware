@@ -1,7 +1,7 @@
 #pragma once
 
 #include "utils.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 
 typedef struct cerbiosConfig {
     unsigned char AVCheck;

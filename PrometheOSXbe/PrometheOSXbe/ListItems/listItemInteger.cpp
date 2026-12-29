@@ -1,8 +1,8 @@
 #include "listItemInteger.h"
-#include "..\stringUtility.h"
-#include "..\Scenes\integerInputScene.h"
-#include "..\Scenes\durationSelectorScene.h"
-#include "..\utils.h"
+#include "../stringUtility.h"
+#include "../Scenes/integerInputScene.h"
+#include "../Scenes/durationSelectorScene.h"
+#include "../utils.h"
 
 static void onClosingCallback(sceneResult result, void* context, scene* caller) {
     if (result != sceneResultDone) {

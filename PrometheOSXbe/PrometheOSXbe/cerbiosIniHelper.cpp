@@ -1,6 +1,6 @@
 #include "cerbiosIniHelper.h"
 
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "stringUtility.h"
 #include "utils.h"
 #include "fileSystem.h"

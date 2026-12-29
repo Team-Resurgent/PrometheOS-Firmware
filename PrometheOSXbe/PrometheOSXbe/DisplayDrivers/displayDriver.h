@@ -1,9 +1,9 @@
 #pragma once
 
-#include "..\xboxinternals.h"
-#include "..\globalDefines.h"
-#include "..\utils.h"
-#include "..\settingsManager.h"
+#include "../xboxinternals.h"
+#include "../globalDefines.h"
+#include "../utils.h"
+#include "../settingsManager.h"
 
 class displayDriver {
   public:

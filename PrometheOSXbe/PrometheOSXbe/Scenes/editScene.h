@@ -2,8 +2,8 @@
 
 #include "scene.h"
 
-#include "..\pointerVector.h"
-#include "..\settingsManager.h"
+#include "../pointerVector.h"
+#include "../settingsManager.h"
 
 class editScene : public scene {
   public:

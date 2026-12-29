@@ -1,11 +1,11 @@
 #include "lcdRender.h"
 
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
-#include "..\context.h"
-#include "..\settingsManager.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
+#include "../fileSystem.h"
+#include "../utils.h"
+#include "../context.h"
+#include "../settingsManager.h"
 
 namespace {
 HANDLE mThread;

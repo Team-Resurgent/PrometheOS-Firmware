@@ -4,7 +4,7 @@
 
 #include <string.h>
 #include <algorithm>
-#include <sstream>
+#include <ctype.h>
 #include <cstdarg>
 
 // Tested

@@ -29,7 +29,7 @@ BEWARE: It is recommended you have a either another modchip (to hotswap) or a wa
 
 ## System Requirements
 ### Minimum
-* Visual Studio 2003 With XDK (5933 Recommended)
+* [RXDK](https://github.com/Team-Resurgent/RXDK-SDK)
 * Visual Studio 2022
 
 ## How To Contribute
@@ -52,7 +52,7 @@ Notes:
 
 BEWARE: Certain actions will write to Xenium flash unless you disable Xenium flash by disabling the define ENABLE_XENIUM in xenium.cpp to simulate the flash instead.
   
-* Open PrometheOSXbe\PrometheOSXbe.sln in VS2003
+* Open the PrometheOSXbe\PrometheOSXbe folder with the RXDK extension (Visual Studio or VS Code)
 * Compile as Debug to test or Release for Packaging described in 'Packaging PromethOS firmware'
 
 ### Packaging PromethOS firmware

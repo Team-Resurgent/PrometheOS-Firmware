@@ -1,16 +1,16 @@
-#include "videosettingsscene.h"
+#include "videoSettingsScene.h"
 #include "sceneManager.h"
 #include "audioSettingsScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\inputManager.h"
-#include "..\ssfn.h"
-#include "..\xboxConfig.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../inputManager.h"
+#include "../ssfn.h"
+#include "../xboxConfig.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../theme.h"
 
 videoSettingsScene::videoSettingsScene() {
     mSelectedControl = 0;

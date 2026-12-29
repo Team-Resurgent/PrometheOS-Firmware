@@ -2,13 +2,13 @@
 #include "sceneManager.h"
 #include "integerInputScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\stringUtility.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../stringUtility.h"
+#include "../theme.h"
 
 #define DURATION_REPEAT_INITIAL_DELAY_MS 400
 #define DURATION_REPEAT_INTERVAL_MS      80

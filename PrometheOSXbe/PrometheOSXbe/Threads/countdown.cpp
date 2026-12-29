@@ -1,11 +1,11 @@
 #include "countdown.h"
 
-#include "..\xboxInternals.h"
-#include "..\stringUtility.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
-#include "..\settingsManager.h"
-#include "..\timeUtility.h"
+#include "../xboxinternals.h"
+#include "../stringUtility.h"
+#include "../fileSystem.h"
+#include "../utils.h"
+#include "../settingsManager.h"
+#include "../timeUtility.h"
 
 namespace {
 HANDLE mThread;

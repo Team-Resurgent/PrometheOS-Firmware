@@ -1,6 +1,6 @@
 #include "temperatureManager.h"
 #include "utils.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "settingsManager.h"
 #include "xboxConfig.h"
 #include "cpu_gpu.h"

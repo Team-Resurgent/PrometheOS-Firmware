@@ -5,15 +5,15 @@
 #include "audioSettingsScene.h"
 #include "mainScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../theme.h"
 
 keypadScene::keypadScene(const char* title, uint32_t address) {
     mSelectedControl = 0;

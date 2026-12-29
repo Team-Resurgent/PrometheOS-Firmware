@@ -1,5 +1,5 @@
 #include "fileSystem.h"
-#include "xboxInternals.h"
+#include "xboxinternals.h"
 #include "stringUtility.h"
 #include "driveManager.h"
 #include "pointerMap.h"
@@ -7,7 +7,6 @@
 
 #include <cstring>
 #include <ctime>
-#include <io.h>
 
 namespace {
         
@@ -221,7 +220,18 @@ namespace {
         }
         FileContainer* fileContainer = new FileContainer();
         fileContainer->type = containerType;
-        fileContainer->file = fopen(path, access);
+        DWORD desired = GENERIC_READ, disposition = OPEN_EXISTING;
+        bool toEnd = false;
+        if (fileMode == fileSystem::FileModeWrite) { desired = GENERIC_WRITE; disposition = CREATE_ALWAYS; }
+        else if (fileMode == fileSystem::FileModeAppend) { desired = GENERIC_WRITE; disposition = OPEN_ALWAYS; toEnd = true; }
+        else if (fileMode == fileSystem::FileModeReadUpdate) { desired = GENERIC_READ | GENERIC_WRITE; disposition = OPEN_EXISTING; }
+        else if (fileMode == fileSystem::FileModeWriteUpdate) { desired = GENERIC_READ | GENERIC_WRITE; disposition = CREATE_ALWAYS; }
+        else if (fileMode == fileSystem::FileModeAppendUpdate) { desired = GENERIC_READ | GENERIC_WRITE; disposition = OPEN_ALWAYS; toEnd = true; }
+        HANDLE hostHandle = CreateFileA(path, desired, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, disposition, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (hostHandle != INVALID_HANDLE_VALUE && toEnd) {
+            SetFilePointer(hostHandle, 0, NULL, FILE_END);
+        }
+        fileContainer->file = (hostHandle == INVALID_HANDLE_VALUE) ? NULL : (void*)hostHandle;
         if (fileContainer->file == NULL) {
             delete (fileContainer);
             return false;
@@ -578,8 +588,10 @@ bool fileSystem::fileRead(uint32_t fileHandle, char* readBuffer, uint32_t const 
     if (fileContainer->type == SdCard) {
         return sdCardReadBytes((SdCardFileState*)fileContainer->file, readBuffer, bytesToRead, bytesRead);
     }
-    bytesRead = (uint32_t)fread(readBuffer, 1, bytesToRead, (FILE*)fileContainer->file);
-    return true;
+    DWORD got = 0;
+    BOOL readOk = ReadFile((HANDLE)fileContainer->file, readBuffer, bytesToRead, &got, NULL);
+    bytesRead = got;
+    return readOk != 0;
 }
 
 bool fileSystem::fileWrite(uint32_t fileHandle, char* writeBuffer, uint32_t bytesToWrite, uint32_t& bytesWritten) {
@@ -591,8 +603,10 @@ bool fileSystem::fileWrite(uint32_t fileHandle, char* writeBuffer, uint32_t byte
     if (fileContainer->type == SdCard) {
         return sdCardWriteBytes((SdCardFileState*)fileContainer->file, writeBuffer, bytesToWrite, bytesWritten);
     }
-    bytesWritten = (uint32_t)fwrite(writeBuffer, 1, bytesToWrite, (FILE*)fileContainer->file);
-    return bytesWritten == bytesToWrite;
+    DWORD put = 0;
+    BOOL writeOk = WriteFile((HANDLE)fileContainer->file, writeBuffer, bytesToWrite, &put, NULL);
+    bytesWritten = put;
+    return writeOk != 0 && bytesWritten == bytesToWrite;
 }
 
 bool fileSystem::fileWrite(const char* path, char* writeBuffer, uint32_t bytesToWrite, uint32_t& bytesWritten) {
@@ -617,7 +631,7 @@ bool fileSystem::fileClose(uint32_t fileHandle) {
         sdCardReleaseState((SdCardFileState*)fileContainer->file);
         fileContainer->file = NULL;
     } else {
-        result = fclose((FILE*)fileContainer->file) == 0;
+        result = CloseHandle((HANDLE)fileContainer->file) != 0;
     }
     deleteFileContainer(fileHandle);
     return result;
@@ -653,9 +667,8 @@ bool fileSystem::fileSeek(uint32_t fileHandle, FileSeekMode const fileSeekMode, 
     } else if (fileSeekMode == FileSeekModeEnd) {
         seek = SEEK_END;
     }
-    FILE* file = (FILE*)fileContainer->file;
-    fseek(file, offset, seek);
-    return true;
+    HANDLE hostFile = (HANDLE)fileContainer->file;
+    return SetFilePointer(hostFile, (LONG)offset, NULL, seek == SEEK_SET ? FILE_BEGIN : (seek == SEEK_END ? FILE_END : FILE_CURRENT)) != INVALID_SET_FILE_POINTER;
 }
 
 bool fileSystem::filePosition(uint32_t fileHandle, uint32_t& position) {
@@ -667,8 +680,7 @@ bool fileSystem::filePosition(uint32_t fileHandle, uint32_t& position) {
         position = ((SdCardFileState*)fileContainer->file)->position;
         return true;
     }
-    FILE* file = (FILE*)fileContainer->file;
-    position = ftell(file);
+    position = (uint32_t)SetFilePointer((HANDLE)fileContainer->file, 0, NULL, FILE_CURRENT);
     return true;
 }
 
@@ -680,8 +692,14 @@ bool fileSystem::fileTruncate(uint32_t fileHandle, uint32_t& position) {
     if (fileContainer->type == SdCard) {
         return false;
     }
-    FILE* file = (FILE*)fileContainer->file;
-    return _chsize(fileno(file), position) == 0;
+    HANDLE hostFile = (HANDLE)fileContainer->file;
+    DWORD current = SetFilePointer(hostFile, 0, NULL, FILE_CURRENT);
+    if (SetFilePointer(hostFile, (LONG)position, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER) {
+        return false;
+    }
+    BOOL truncated = SetEndOfFile(hostFile);
+    SetFilePointer(hostFile, (LONG)current, NULL, FILE_BEGIN);
+    return truncated != 0;
 }
 
 bool fileSystem::setFileTime(const char* path, const FileTime fileTime) {
@@ -800,7 +818,7 @@ bool fileSystem::fileDelete(const char* path) {
         free(sdPath);
         return result;
     }
-    return remove(path) == 0;
+    return DeleteFileA(path) != 0;
 }
 
 bool fileSystem::fileCopy(const char* sourcePath, const char* destPath) {
@@ -875,11 +893,7 @@ bool fileSystem::fileSize(uint32_t fileHandle, uint32_t& size) {
         size = ((SdCardFileState*)fileContainer->file)->size;
         return true;
     }
-    FILE* file = (FILE*)fileContainer->file;
-    uint32_t filePosition = ftell(file);
-    fseek(file, 0, SEEK_END);
-    size = ftell(file);
-    fseek(file, filePosition, SEEK_SET);
+    size = (uint32_t)GetFileSize((HANDLE)fileContainer->file, NULL);
     return true;
 }
 

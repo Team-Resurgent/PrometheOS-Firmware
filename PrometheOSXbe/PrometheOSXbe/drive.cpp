@@ -1,7 +1,7 @@
 #include "drive.h"
 #include <string>
 #include "stringUtility.h"
-#include "XboxInternals.h"
+#include "xboxinternals.h"
 #include "fileSystem.h"
 #include "inputManager.h"
 #include "sdcard.h"

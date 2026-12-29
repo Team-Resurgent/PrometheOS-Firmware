@@ -1,8 +1,8 @@
 #include "listItemPath.h"
-#include "..\stringUtility.h"
-#include "..\Scenes\keyboardScene.h"
-#include "..\Scenes\filePickerScene.h"
-#include "..\utils.h"
+#include "../stringUtility.h"
+#include "../Scenes/keyboardScene.h"
+#include "../Scenes/filePickerScene.h"
+#include "../utils.h"
 
 static void onKeyboardClosingCallback(sceneResult result, void* context, scene* caller) {
     if (result != sceneResultDone) {

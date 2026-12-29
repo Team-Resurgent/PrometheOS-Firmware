@@ -5,21 +5,21 @@
 #include "sceneManager.h"
 #include "filePickerScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\stringUtility.h"
-#include "..\alignment.h"
-#include "..\theme.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../stringUtility.h"
+#include "../alignment.h"
+#include "../theme.h"
 
 #ifndef TOOLS
-#include "..\driveManager.h"
-#include "..\sdcard.h"
-#include "..\Threads\lcdRender.h"
-#include "..\utils.h"
-#include "..\xboxInternals.h"
+#include "../driveManager.h"
+#include "../sdcard.h"
+#include "../Threads/lcdRender.h"
+#include "../utils.h"
+#include "../xboxinternals.h"
 #endif
 
 launchScene::launchScene() {

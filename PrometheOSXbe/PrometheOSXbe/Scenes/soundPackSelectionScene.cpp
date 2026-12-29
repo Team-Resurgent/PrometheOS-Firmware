@@ -1,16 +1,16 @@
 #include "soundPackSelectionScene.h"
 #include "sceneManager.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxConfig.h"
-#include "..\theme.h"
-#include "..\fileSystem.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxConfig.h"
+#include "../theme.h"
+#include "../fileSystem.h"
 
 soundPackSelectionScene::soundPackSelectionScene() {
     mMenuItems = new pointerVector<char*>(false);

@@ -6,17 +6,17 @@
 #include "audioSettingsScene.h"
 #include "videoSettingsScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxConfig.h"
-#include "..\theme.h"
-#include "..\cpu_gpu.h"
-#include "..\driveManager.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxConfig.h"
+#include "../theme.h"
+#include "../cpu_gpu.h"
+#include "../driveManager.h"
 
 namespace
 {
@@ -80,13 +80,13 @@ systemInfoScene::systemInfoScene(systemInfoCategoryEnum systemInfoCategory) {
         char* xrtc = stringUtility::formatString("X-RTC: %s", xboxConfig::getHasXRtc() ? "Detected" : "Not Detected");
         mInfoItems->add(xrtc);
     } else if (mSystemInfoCategory == systemInfoCategoryStorage) {
-        const char* model = HalDiskModelNumber->Buffer ? HalDiskModelNumber->Buffer : "";
+        const char* model = HalDiskModelNumber.Buffer ? HalDiskModelNumber.Buffer : "";
         char* diskModelNumberString = stringUtility::formatString("Primary Model: %s", model);
         char* diskModelNumber = stringUtility::trim(diskModelNumberString, ' ');
         mInfoItems->add(diskModelNumber);
         free(diskModelNumberString);
 
-        const char* serial = HalDiskSerialNumber->Buffer ? HalDiskSerialNumber->Buffer : "";
+        const char* serial = HalDiskSerialNumber.Buffer ? HalDiskSerialNumber.Buffer : "";
         char* diskSerialNumberString = stringUtility::formatString("Primary Serial: %s", serial);
         char* diskSerialNumber = stringUtility::trim(diskSerialNumberString, ' ');
         mInfoItems->add(diskSerialNumber);

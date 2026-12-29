@@ -8,16 +8,16 @@
 #include "videoSettingsScene.h"
 #include "keypadScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxConfig.h"
-#include "..\theme.h"
-#include "..\network.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxConfig.h"
+#include "../theme.h"
+#include "../network.h"
 
 void networkSettingsScene::onKeypadClosingCallback(sceneResult result, void* context, scene* scene) {
     networkSettingsScene* self = (networkSettingsScene*)context;

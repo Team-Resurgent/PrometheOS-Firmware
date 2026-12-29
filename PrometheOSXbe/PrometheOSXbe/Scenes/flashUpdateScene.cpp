@@ -1,14 +1,14 @@
 #include "flashUpdateScene.h"
 #include "sceneManager.h"
 
-#include "..\drawing.h"
-#include "..\ssfn.h"
-#include "..\component.h"
-#include "..\fileSystem.h"
-#include "..\utils.h"
-#include "..\theme.h"
-#include "..\stringUtility.h"
-#include "..\Threads\flashUpdate.h"
+#include "../drawing.h"
+#include "../ssfn.h"
+#include "../component.h"
+#include "../fileSystem.h"
+#include "../utils.h"
+#include "../theme.h"
+#include "../stringUtility.h"
+#include "../Threads/flashUpdate.h"
 
 flashUpdateScene::flashUpdateScene(bool recovery, const char* filePath) {
     mProgress = strdup("Ready");

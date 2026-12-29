@@ -2,7 +2,7 @@
 
 #include "scene.h"
 
-#include "..\rtcManager.h"
+#include "../rtcManager.h"
 
 class rtcScene : public scene {
   public:

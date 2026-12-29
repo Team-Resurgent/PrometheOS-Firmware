@@ -1,8 +1,8 @@
 #pragma once
 
 #include "listItem.h"
-#include "..\Scenes\sceneManager.h"
-#include "..\Scenes\hexpadScene.h"
+#include "../Scenes/sceneManager.h"
+#include "../Scenes/hexpadScene.h"
 
 class listItemHex;
 

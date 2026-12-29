@@ -6,8 +6,8 @@
 #include "crc32.h"
 #include "stringUtility.h"
 #include "utils.h"
-#include "Threads\lcdRender.h"
-#include "xboxInternals.h"
+#include "Threads/lcdRender.h"
+#include "xboxinternals.h"
 #include "driveManager.h"
 #include "sdcard.h"
 

@@ -3,7 +3,7 @@
 #include "scene.h"
 #include "sceneManager.h"
 
-#include "..\xboxinternals.h"
+#include "../xboxinternals.h"
 
 class ledOptionsScene : public scene {
   public:

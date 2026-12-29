@@ -2,7 +2,7 @@
 
 #include "scene.h"
 
-#include "..\pointerVector.h"
+#include "../pointerVector.h"
 
 class restoreEepromScene : public scene {
   public:

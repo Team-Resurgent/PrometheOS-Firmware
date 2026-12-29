@@ -2,16 +2,16 @@
 #include "sceneManager.h"
 #include "filePickerScene.h"
 
-#include "..\context.h"
-#include "..\drawing.h"
-#include "..\component.h"
-#include "..\ssfn.h"
-#include "..\inputManager.h"
-#include "..\settingsManager.h"
-#include "..\stringUtility.h"
-#include "..\xboxInternals.h"
-#include "..\driveManager.h"
-#include "..\fileSystem.h"
+#include "../context.h"
+#include "../drawing.h"
+#include "../component.h"
+#include "../ssfn.h"
+#include "../inputManager.h"
+#include "../settingsManager.h"
+#include "../stringUtility.h"
+#include "../xboxinternals.h"
+#include "../driveManager.h"
+#include "../fileSystem.h"
 
 void launcherFlowScene::onFilePickerClosingCallback(sceneResult result, void* context, scene* scene) {
     launcherFlowScene* self = (launcherFlowScene*)context;

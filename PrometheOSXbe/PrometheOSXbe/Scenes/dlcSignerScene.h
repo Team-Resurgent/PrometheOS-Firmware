@@ -2,8 +2,8 @@
 
 #include "scene.h"
 
-#include "..\pointerVector.h"
-#include "..\xboxInternals.h"
+#include "../pointerVector.h"
+#include "../xboxinternals.h"
 
 struct SearchResult {
     DWORD TitleId;
