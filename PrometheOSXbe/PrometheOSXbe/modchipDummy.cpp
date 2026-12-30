@@ -381,8 +381,7 @@ void modchipDummy::loadSettings(settingsState& settings) {
     memcpy(&settings, mFlashData + memOffset + DUMMY_SETTINGS_OFFSET, sizeof(settings));
     uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), sizeof(settings) - sizeof(uint32_t));
 
-    if (checksum != settings.checksum ||
-        versioning::compareVersion(settings.version, settingsManager::getVersion()) != 0) {
+    if (checksum != settings.checksum) {
         settingsManager::initSettings();
         settingsManager::saveSettings();
     }

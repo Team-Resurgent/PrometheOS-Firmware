@@ -509,8 +509,7 @@ void modchipModxo::loadSettings(settingsState& settings) {
 
     setBank(MODXO_BANK_BOOTLOADER);
 
-    if (checksum != settings.checksum ||
-        versioning::compareVersion(settings.version, settingsManager::getVersion()) != 0) {
+    if (checksum != settings.checksum) {
         settingsManager::initSettings();
         settingsManager::saveSettings();
     }
