@@ -39,6 +39,7 @@ enum AvRes {
     AVRES_480P_60HZ,
     AVRES_480I_60HZ,
     AVRES_480I_50HZ,
+    AVRES_576I_50HZ,
 };
 
 class context {

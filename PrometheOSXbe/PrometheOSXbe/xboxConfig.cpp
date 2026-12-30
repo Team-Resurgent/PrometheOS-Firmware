@@ -429,6 +429,8 @@ char* xboxConfig::getAvResString()
         return strdup("480i 60hz");
     } else if (avRes == AVRES_480I_50HZ) {
         return strdup("480i 50hz");
+    } else if (avRes == AVRES_576I_50HZ) {
+        return strdup("576i 50hz");
     }
     return strdup("Unknown");
 }

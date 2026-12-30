@@ -647,6 +647,8 @@ DISPLAY_MODE displayModes[] = {
     {   640,    480,    true,   false, 60, AVRES_480P_60HZ },         // 640x480 progressive 4x3
 
     // SDTV PAL-50 Interlaced Modes
+    {   720,    576,    false,  true,  50, AVRES_576I_50HZ },         // 720x576 interlaced 16x9 50Hz
+    {   720,    576,    false,  false, 50, AVRES_576I_50HZ },         // 720x576 interlaced 4x3  50Hz
     {   720,    480,    false,  true,  50, AVRES_480I_50HZ },         // 720x480 interlaced 16x9 50Hz
     {   640,    480,    false,  true,  50, AVRES_480I_50HZ },         // 640x480 interlaced 16x9 50Hz
     {   720,    480,    false,  false, 50, AVRES_480I_50HZ },         // 720x480 interlaced 4x3  50Hz
@@ -680,7 +682,7 @@ bool SupportsMode( DISPLAY_MODE mode, DWORD dwVideoStandard, DWORD dwVideoFlags 
 
     // Need to check for widescreen on 480 modes only - 
     // 720p and 1080i are by definition widescreen.
-    if( mode.dwHeight == 480 && mode.fWideScreen && !(dwVideoFlags & XC_VIDEO_FLAGS_WIDESCREEN ) )
+    if( (mode.dwHeight == 480 || mode.dwHeight == 576) && mode.fWideScreen && !(dwVideoFlags & XC_VIDEO_FLAGS_WIDESCREEN ) )
         return false;
 
     // Explicit check for 480p
@@ -736,10 +738,27 @@ bool createDevice() {
     params.SwapEffect = D3DSWAPEFFECT_DISCARD;
     params.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
 
-    LPDIRECT3DDEVICE8 d3dDevice;
-    if (FAILED(d3d->CreateDevice(0, D3DDEVTYPE_HAL, NULL, D3DCREATE_HARDWARE_VERTEXPROCESSING, &params, &d3dDevice))) {
-        utils::debugPrint("Failed to create device\n");
-        return false;
+    LPDIRECT3DDEVICE8 d3dDevice = NULL;
+    for (;;) {
+        if (SUCCEEDED(d3d->CreateDevice(0, D3DDEVTYPE_HAL, NULL, D3DCREATE_HARDWARE_VERTEXPROCESSING, &params, &d3dDevice))) {
+            break;
+        }
+        // Mode rejected, try the next supported one
+        uint32_t next = currentMode + 1;
+        while (next < NUM_MODES && !SupportsMode(displayModes[next], videoStandard, videoFlags)) {
+            next++;
+        }
+        if (next >= NUM_MODES) {
+            utils::debugPrint("Failed to create device\n");
+            return false;
+        }
+        currentMode = next;
+        params.BackBufferWidth = displayModes[currentMode].dwWidth;
+        params.BackBufferHeight = displayModes[currentMode].dwHeight;
+        params.Flags = displayModes[currentMode].fProgressive ? D3DPRESENTFLAG_PROGRESSIVE : D3DPRESENTFLAG_INTERLACED;
+        params.Flags |= displayModes[currentMode].fWideScreen ? D3DPRESENTFLAG_WIDESCREEN : 0;
+        params.FullScreen_RefreshRateInHz = displayModes[currentMode].dwFreq;
+        context::setAvRes(displayModes[currentMode].avRes);
     }
     context::setD3dDevice(d3dDevice);
 
