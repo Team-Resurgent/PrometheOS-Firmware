@@ -1,5 +1,7 @@
 #include "flashBank.h"
 
+#include "../modchip.h"
+
 #include "../xboxinternals.h"
 #include "../stringUtility.h"
 #include "../fileSystem.h"
@@ -97,11 +99,16 @@ uint64_t WINAPI flashBank::process(void* param) {
 
     bool verified = false;
     for (int attempt = 0; attempt < 3 && !verified; attempt++) {
+        if (attempt == 0) {
+            settingsManager::markUnchangedSectors(bankId, bankData);
+        }
+
         setResponse(data, flashBankErasing);
         settingsManager::eraseBank(bankId, bankData->size);
 
         setResponse(data, flashBankWriting);
         settingsManager::writeBank(bankId, bankData, data->bankName, data->ledColor);
+        modchip::clearUnchangedSectors();
 
         setResponse(data, flashBankVerifying);
         verified = settingsManager::verifyBank(bankId, bankData);

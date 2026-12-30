@@ -68,6 +68,7 @@ class modchipXecuter : public modchip {
     bool isProtectedMemOffset(uint32_t memOffset);
     bool isSettingsMemOffset(uint32_t memOffset);
     bool sectorErase(uint32_t offset);
+    bool canSkipSectors(uint8_t bank);
     bool checkWriteProtect();
 
   private:

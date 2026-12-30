@@ -283,7 +283,7 @@ void modchipSmartxx::eraseBank(uint8_t bank, bool isUpdate) {
     uint32_t offset = 0;
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
+        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
             if (!sectorErase(memOffset + offset)) {
                 break;
             }
@@ -311,6 +311,9 @@ void modchipSmartxx::writeBank(uint8_t bank, utils::dataContainer* dataContainer
 
     outputByte(SMARTXX_REGISTER_FLASH_ENABLE, 1);
     for (uint32_t i = 0; i < dataContainer->size; i++) {
+        if (isUnchanged(i)) {
+            continue;
+        }
         if ((isUpdate && isSettingsMemOffset(memOffset + i)) || isProtectedMemOffset(memOffset + i) == true) {
             continue;
         }

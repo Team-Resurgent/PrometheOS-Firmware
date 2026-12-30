@@ -87,6 +87,14 @@ class modchip {
     virtual void lcdSetBacklight(uint8_t value) = 0;
     virtual void lcdSetContrast(uint8_t value) = 0;
 
+    // Sectors marked unchanged are skipped by eraseBank and writeBank until cleared
+    void markUnchangedSectors(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
+    static void clearUnchangedSectors();
+
+  protected:
+    static bool isUnchanged(uint32_t bankOffset);
+    virtual bool canSkipSectors(uint8_t bank) { return true; }
+
   private:
     virtual void setBank(uint8_t bank) = 0;
     virtual uint8_t getBank() = 0;

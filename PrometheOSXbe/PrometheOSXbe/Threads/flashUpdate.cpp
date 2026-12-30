@@ -112,11 +112,16 @@ uint64_t WINAPI flashUpdate::process(void* param) {
 
                 bool verified = false;
                 for (int attempt = 0; attempt < 3 && !verified; attempt++) {
+                    if (attempt == 0) {
+                        context::getModchip()->markUnchangedSectors(bank, bankData, isUpdate);
+                    }
+
                     setResponse(data, flashUpdateErasing);
                     context::getModchip()->eraseBank(bank, isUpdate);
 
                     setResponse(data, flashUpdateWriting);
                     context::getModchip()->writeBank(bank, bankData, isUpdate);
+                    modchip::clearUnchangedSectors();
 
                     setResponse(data, flashUpdateVerifying);
                     verified = context::getModchip()->verifyBank(bank, bankData, isUpdate);

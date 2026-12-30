@@ -453,6 +453,12 @@ void settingsManager::writeBank(
     saveSettings();
 }
 
+void settingsManager::markUnchangedSectors(uint8_t bankId, utils::dataContainer* dataContainer) {
+    uint8_t slotsNeeded = (uint8_t)(dataContainer->size >> 18);
+    uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slotsNeeded);
+    context::getModchip()->markUnchangedSectors(bank, dataContainer, false);
+}
+
 bool settingsManager::verifyBank(uint8_t bankId, utils::dataContainer* dataContainer) {
     uint8_t slotsNeeded = (uint8_t)(dataContainer->size >> 18);
     uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slotsNeeded);

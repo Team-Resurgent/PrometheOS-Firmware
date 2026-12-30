@@ -4,6 +4,54 @@
 
 #include <conio.h>
 
+namespace {
+
+// One flag per 4K of a bank
+bool mUnchanged[1024];
+
+} // namespace
+
+bool modchip::isUnchanged(uint32_t bankOffset) {
+    return (bankOffset >> 12) < 1024 && mUnchanged[bankOffset >> 12];
+}
+
+void modchip::clearUnchangedSectors() {
+    memset(mUnchanged, 0, sizeof(mUnchanged));
+}
+
+void modchip::markUnchangedSectors(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
+    clearUnchangedSectors();
+    if (!canSkipSectors(bank)) {
+        return;
+    }
+
+    utils::dataContainer* current = readBank(bank, false);
+    const uint32_t base = getBankMemOffset(bank) + getBankStartOffset(bank);
+    const uint32_t size = dataContainer->size < current->size ? dataContainer->size : current->size;
+
+    uint32_t start = 0;
+    while (start < size) {
+        uint32_t end = start + 4096;
+        while (end < size && !isEraseMemOffset(base + end)) {
+            end += 4096;
+        }
+
+        bool same = end <= size;
+        for (uint32_t i = start; i < end && same; i++) {
+            if ((isUpdate && isSettingsMemOffset(base + i)) || isProtectedMemOffset(base + i)) {
+                continue;
+            }
+            same = current->data[i] == dataContainer->data[i];
+        }
+        for (uint32_t i = start; i < end && same && (i >> 12) < 1024; i += 4096) {
+            mUnchanged[i >> 12] = true;
+        }
+        start = end;
+    }
+
+    delete (current);
+}
+
 uint8_t modchip::inputByte(uint16_t port) {
     return (uint8_t)_inp(port);
 }

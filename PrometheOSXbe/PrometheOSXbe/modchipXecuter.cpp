@@ -214,7 +214,7 @@ void modchipXecuter::eraseBank(uint8_t bank, bool isUpdate) {
     uint32_t offset = 0;
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
+        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
             if (!sectorErase(offset)) {
                 break;
             }
@@ -243,6 +243,9 @@ void modchipXecuter::writeBank(uint8_t bank, utils::dataContainer* dataContainer
         uint32_t startOffset = getBankStartOffset(bank);
 
         for (uint32_t i = 0; i < dataContainer->size; i++) {
+            if (isUnchanged(i)) {
+                continue;
+            }
             if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
                 continue;
             }
@@ -673,6 +676,11 @@ bool modchipXecuter::sectorErase(uint32_t offset) {
     const bool done = flashWait::erased(&lpcMemMap[0]);
     lpcMemMap[0] = 0xF0;
     return done;
+}
+
+// The backup chip has mixed sector sizes
+bool modchipXecuter::canSkipSectors(uint8_t bank) {
+    return bank != XECUTER_BANK_BACKUP_256K;
 }
 
 bool modchipXecuter::checkWriteProtect() {

@@ -289,7 +289,7 @@ void modchipModxo::eraseBank(uint8_t bank, bool isUpdate) {
     uint32_t offset = 0;
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
+        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
             if (!sectorErase(offset)) {
                 break;
             }
@@ -319,10 +319,14 @@ void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, 
     bool needsFlush = false;
     uint8_t sector = 0;
     for (uint32_t i = 0; i < dataContainer->size; i++) {
+        if (isUnchanged(i)) {
+            continue;
+        }
         if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
             continue;
         }
         needsFlush = true;
+        sector = (uint8_t)(i >> 12);
         uint8_t value = (uint8_t)dataContainer->data[i];
         lpcMemMap[i] = value;
         if (needsFlush && (i & 0xfff) == 0xfff) {
@@ -331,7 +335,6 @@ void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, 
             if (!flashWait::port(MODXO_REGISTER_MEM_FLUSH, true, 2)) {
                 break;
             }
-            sector++;
         }
     }
 
