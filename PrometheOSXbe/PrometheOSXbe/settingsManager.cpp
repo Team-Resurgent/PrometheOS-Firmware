@@ -290,8 +290,12 @@ void moveBank(uint8_t sourceId, uint8_t destId, uint8_t slots) {
     uint8_t destBank = context::getModchip()->getBankFromIdAndSlots(destId, slots);
 
     utils::dataContainer* bankData = context::getModchip()->readBank(sourceBank, false);
-    context::getModchip()->eraseBank(destBank, false);
-    context::getModchip()->writeBank(destBank, bankData, false);
+    bool verified = false;
+    for (int attempt = 0; attempt < 3 && !verified; attempt++) {
+        context::getModchip()->eraseBank(destBank, false);
+        context::getModchip()->writeBank(destBank, bankData, false);
+        verified = context::getModchip()->verifyBank(destBank, bankData, false);
+    }
     delete (bankData);
 
     memcpy(&mSettingsShadow.banks[destId], &mSettingsShadow.banks[sourceId], sizeof(bankInfo));
@@ -447,6 +451,12 @@ void settingsManager::writeBank(
     stringUtility::copyString((char*)&mSettingsShadow.banks[bankId].name[0], nameCopy, 40);
     free(nameCopy);
     saveSettings();
+}
+
+void settingsManager::markUnchangedSectors(uint8_t bankId, utils::dataContainer* dataContainer) {
+    uint8_t slotsNeeded = (uint8_t)(dataContainer->size >> 18);
+    uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slotsNeeded);
+    context::getModchip()->markUnchangedSectors(bank, dataContainer, false);
 }
 
 bool settingsManager::verifyBank(uint8_t bankId, utils::dataContainer* dataContainer) {

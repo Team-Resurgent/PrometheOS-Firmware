@@ -447,9 +447,15 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
 
         uint8_t bankId = 0;
         if (settingsManager::tryGetFreeBank(slotsNeeded, bankId)) {
-            settingsManager::eraseBank(bankId, formPart->body->size);
-            settingsManager::writeBank(bankId, formPart->body, bankName == NULL ? "Unknown" : bankName, ledColor);
-            flashSuccess = settingsManager::verifyBank(bankId, formPart->body);
+            for (int attempt = 0; attempt < 3 && !flashSuccess; attempt++) {
+                if (attempt == 0) {
+                    settingsManager::markUnchangedSectors(bankId, formPart->body);
+                }
+                settingsManager::eraseBank(bankId, formPart->body->size);
+                settingsManager::writeBank(bankId, formPart->body, bankName == NULL ? "Unknown" : bankName, ledColor);
+                modchip::clearUnchangedSectors();
+                flashSuccess = settingsManager::verifyBank(bankId, formPart->body);
+            }
         }
 
         free(bankName);

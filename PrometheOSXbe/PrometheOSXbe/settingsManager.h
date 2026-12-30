@@ -112,6 +112,7 @@ class settingsManager {
     static bool tryGetFreeBank(uint8_t slotsNeeded, uint8_t& bankId);
     static void eraseBank(uint8_t bankId, uint32_t size);
     static void writeBank(uint8_t bankId, utils::dataContainer* dataContainer, const char* name, uint8_t ledColor);
+    static void markUnchangedSectors(uint8_t bankId, utils::dataContainer* dataContainer);
     static bool verifyBank(uint8_t bankId, utils::dataContainer* dataContainer);
     static utils::dataContainer* readBank(uint8_t bankId);
     static void launchBank(uint8_t id, bool safeMode);

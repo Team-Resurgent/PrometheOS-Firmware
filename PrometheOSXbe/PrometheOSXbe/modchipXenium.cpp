@@ -1,4 +1,5 @@
 #include "modchipXenium.h"
+#include "flashWait.h"
 #include "crc32.h"
 #include "settingsManager.h"
 #include "globalDefines.h"
@@ -182,8 +183,10 @@ void modchipXenium::eraseBank(uint8_t bank, bool isUpdate) {
     uint32_t offset = 0;
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(offset);
+        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
+            if (!sectorErase(offset)) {
+                break;
+            }
         }
         offset += 8192;
     }
@@ -208,6 +211,9 @@ void modchipXenium::writeBank(uint8_t bank, utils::dataContainer* dataContainer,
     uint32_t startOffset = getBankStartOffset(bank);
 
     for (uint32_t i = 0; i < dataContainer->size; i++) {
+        if (isUnchanged(i)) {
+            continue;
+        }
         if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
             continue;
         }
@@ -216,8 +222,9 @@ void modchipXenium::writeBank(uint8_t bank, utils::dataContainer* dataContainer,
         lpcMemMap[0x5555] = 0x55;
         lpcMemMap[0xAAAA] = 0xA0;
         lpcMemMap[i] = value;
-        while (lpcMemMap[i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xf0;
 
@@ -403,8 +410,9 @@ void modchipXenium::saveSettings(settingsState& settings) {
         lpcMemMap[0x5555] = 0x55;
         lpcMemMap[0xAAAA] = 0xA0;
         lpcMemMap[XENIUM_SETTINGS_OFFSET + i] = value;
-        while (lpcMemMap[XENIUM_SETTINGS_OFFSET + i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[XENIUM_SETTINGS_OFFSET + i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xF0;
 
@@ -623,9 +631,9 @@ bool modchipXenium::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipXenium::sectorErase(uint32_t offset) {
+bool modchipXenium::sectorErase(uint32_t offset) {
     if (isProtectedMemOffset(offset)) {
-        return;
+        return true;
     }
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
     lpcMemMap[0xAAAA] = 0xAA;
@@ -634,7 +642,7 @@ void modchipXenium::sectorErase(uint32_t offset) {
     lpcMemMap[0xAAAA] = 0xAA;
     lpcMemMap[0x5555] = 0x55;
     lpcMemMap[offset] = 0x30;
-    while (lpcMemMap[0] != lpcMemMap[0])
-        ;
+    const bool done = flashWait::erased(&lpcMemMap[0]);
     lpcMemMap[0] = 0xF0;
+    return done;
 }

@@ -1,4 +1,5 @@
 #include "modchipXchanger.h"
+#include "flashWait.h"
 #include "crc32.h"
 #include "globalDefines.h"
 #include "stringUtility.h"
@@ -118,8 +119,10 @@ void modchipXchanger::eraseBank(uint8_t bank, bool isUpdate) {
     uint32_t offset = 0;
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(offset);
+        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
+            if (!sectorErase(offset)) {
+                break;
+            }
         }
         offset += 4096;
     }
@@ -140,6 +143,9 @@ void modchipXchanger::writeBank(uint8_t bank, utils::dataContainer* dataContaine
     uint32_t startOffset = getBankStartOffset(bank);
 
     for (uint32_t i = 0; i < dataContainer->size; i++) {
+        if (isUnchanged(i)) {
+            continue;
+        }
         if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
             continue;
         }
@@ -148,8 +154,9 @@ void modchipXchanger::writeBank(uint8_t bank, utils::dataContainer* dataContaine
         lpcMemMap[0x2AAA] = 0x55;
         lpcMemMap[0x5555] = 0xA0;
         lpcMemMap[i] = value;
-        while (lpcMemMap[i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xF0;
 
@@ -302,8 +309,9 @@ void modchipXchanger::saveSettings(settingsState& settings) {
         lpcMemMap[0x2AAA] = 0x55;
         lpcMemMap[0x5555] = 0xA0;
         lpcMemMap[XCHANGER_SETTINGS_OFFSET + i] = value;
-        while (lpcMemMap[XCHANGER_SETTINGS_OFFSET + i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[XCHANGER_SETTINGS_OFFSET + i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xF0;
 
@@ -397,7 +405,7 @@ bool modchipXchanger::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipXchanger::sectorErase(uint32_t offset) {
+bool modchipXchanger::sectorErase(uint32_t offset) {
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
     lpcMemMap[0x5555] = 0xAA;
     lpcMemMap[0x2AAA] = 0x55;
@@ -405,9 +413,9 @@ void modchipXchanger::sectorErase(uint32_t offset) {
     lpcMemMap[0x5555] = 0xAA;
     lpcMemMap[0x2AAA] = 0x55;
     lpcMemMap[offset] = 0x30;
-    while (lpcMemMap[0] != lpcMemMap[0])
-        ;
+    const bool done = flashWait::erased(&lpcMemMap[0]);
     // lpcMemMap[0x5555]=0xaa;
     //   lpcMemMap[0x2aaa]=0x55;
     lpcMemMap[0x5555] = 0xF0;
+    return done;
 }
