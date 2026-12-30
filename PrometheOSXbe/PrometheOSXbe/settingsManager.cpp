@@ -9,6 +9,7 @@
 #include "Threads/lcdRender.h"
 #include "xboxinternals.h"
 #include "driveManager.h"
+#include "webApi.h"
 #include "sdcard.h"
 
 #include <stdio.h>
@@ -182,10 +183,12 @@ char* settingsManager::getBankInfosJson() {
     for (uint32_t i = 0; i < bankInfos->count(); i++) {
         bankDetails* bank = bankInfos->get(i);
         if (bank->slots > 0) {
+            char* name = webApi::jsonEscape(bank->name);
             char* temp = stringUtility::formatString("%s%s{\"id\":%i,\"name\":\"%s\",\"slots\":%i,\"category\":%i,\"autoBoot\":%s}",
-                bankInfoJson, i == 0 ? "" : ",", bank->id, bank->name, bank->slots, bank->category,
+                bankInfoJson, i == 0 ? "" : ",", bank->id, name, bank->slots, bank->category,
                 bank->autoBoot ? "true" : "false");
             free(bankInfoJson);
+            free(name);
             bankInfoJson = temp;
         }
     }

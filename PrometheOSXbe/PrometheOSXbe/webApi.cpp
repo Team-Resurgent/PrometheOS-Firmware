@@ -601,7 +601,16 @@ utils::dataContainer* webApi::readFileForDownload(const char* path) {
         return NULL;
     }
 
-    utils::dataContainer* body = new utils::dataContainer(fileSize);
+    char* buffer = (char*)malloc(fileSize + 1);
+    if (buffer == NULL) {
+        fileSystem::fileClose(fileHandle);
+        return NULL;
+    }
+    buffer[fileSize] = 0;
+
+    utils::dataContainer* body = new utils::dataContainer();
+    body->data = buffer;
+    body->size = fileSize;
     uint32_t bytesRead = 0;
     bool ok = fileSystem::fileRead(fileHandle, body->data, fileSize, bytesRead);
     fileSystem::fileClose(fileHandle);

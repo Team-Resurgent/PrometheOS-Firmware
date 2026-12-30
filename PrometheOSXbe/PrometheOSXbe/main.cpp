@@ -358,9 +358,19 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
     utils::debugPrint("Header len = %i\n", strlen(header));
     utils::debugPrint("Response = %s\n", header);
 
-    utils::dataContainer* result = new utils::dataContainer(strlen(header) + body->size);
-    memcpy(result->data, header, strlen(header));
-    memcpy(result->data + strlen(header), body->data, body->size);
+    utils::dataContainer* result = NULL;
+    uint32_t resultSize = strlen(header) + body->size;
+    char* resultData = (char*)malloc(resultSize + 1);
+    if (resultData == NULL) {
+        result = httpServer::generateResponse(500, "Out of memory.");
+    } else {
+        memcpy(resultData, header, strlen(header));
+        memcpy(resultData + strlen(header), body->data, body->size);
+        resultData[resultSize] = 0;
+        result = new utils::dataContainer();
+        result->data = resultData;
+        result->size = resultSize;
+    }
 
     delete (body);
     free(extension);
@@ -369,6 +379,15 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
     free(header);
 
     return result;
+}
+
+static struct json_value_s* parseJsonObject(const char* json) {
+    struct json_value_s* root = json_parse(json, strlen(json));
+    if (root != NULL && root->type != json_type_object) {
+        free(root);
+        return NULL;
+    }
+    return root;
 }
 
 utils::dataContainer* onPostCallback(const char* path, const char* query, pointerVector<FormPart*>* formParts) {
@@ -397,17 +416,25 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
         uint8_t ledColor = 0;
 
         char* json = (char*)jsonPart->body->data;
-        struct json_value_s* root = json_parse(json, strlen(json));
+        struct json_value_s* root = parseJsonObject(json);
+        if (root == NULL) {
+            return httpServer::generateResponse(400, "Invalid JSON.");
+        }
         struct json_object_s* object = (struct json_object_s*)root->payload;
 
         struct json_object_element_s* element = object->start;
         while (element != NULL) {
             if (stringUtility::equals(element->name->string, "ledColor", true)) {
                 struct json_number_s* numberValue = json_value_as_number(element->value);
-                ledColor = (uint8_t)stringUtility::toInt(numberValue->number);
+                if (numberValue != NULL) {
+                    ledColor = (uint8_t)stringUtility::toInt(numberValue->number);
+                }
             } else if (stringUtility::equals(element->name->string, "bankName", true)) {
                 struct json_string_s* stringValue = json_value_as_string(element->value);
-                bankName = strdup(stringValue->string);
+                if (stringValue != NULL) {
+                    free(bankName);
+                    bankName = strdup(stringValue->string);
+                }
             }
             element = element->next;
         }
@@ -439,7 +466,7 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
 
         FormPart* jsonPart = formParts->get(0);
         char* json = (char*)jsonPart->body->data;
-        struct json_value_s* root = json_parse(json, strlen(json));
+        struct json_value_s* root = parseJsonObject(json);
         if (root == NULL) {
             return httpServer::generateResponse(400, "Invalid JSON.");
         }
@@ -478,7 +505,7 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
 
         FormPart* jsonPart = formParts->get(0);
         char* json = (char*)jsonPart->body->data;
-        struct json_value_s* root = json_parse(json, strlen(json));
+        struct json_value_s* root = parseJsonObject(json);
         if (root == NULL) {
             return httpServer::generateResponse(400, "Invalid JSON.");
         }
