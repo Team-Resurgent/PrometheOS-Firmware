@@ -390,6 +390,27 @@ void XKEEPROM::SetDVDRegionVal(unsigned int ZoneVal) {
     CalculateChecksum3();
 }
 
+void XKEEPROM::GetTimeZone(TimeZoneData& tz) {
+    memcpy(&tz.bias, m_EEPROMData.TimeZoneBias, 4);
+    memcpy(&tz.stdBias, m_EEPROMData.TimeZoneStdBias, 4);
+    memcpy(&tz.dltBias, m_EEPROMData.TimeZoneDltBias, 4);
+    memcpy(tz.stdName, m_EEPROMData.TimeZoneStdName, 4);
+    memcpy(tz.dltName, m_EEPROMData.TimeZoneDltName, 4);
+    memcpy(tz.stdDate, m_EEPROMData.TimeZoneStdDate, 4);
+    memcpy(tz.dltDate, m_EEPROMData.TimeZoneDltDate, 4);
+}
+
+void XKEEPROM::SetTimeZone(const TimeZoneData& tz) {
+    memcpy(m_EEPROMData.TimeZoneBias, &tz.bias, 4);
+    memcpy(m_EEPROMData.TimeZoneStdBias, &tz.stdBias, 4);
+    memcpy(m_EEPROMData.TimeZoneDltBias, &tz.dltBias, 4);
+    memcpy(m_EEPROMData.TimeZoneStdName, tz.stdName, 4);
+    memcpy(m_EEPROMData.TimeZoneDltName, tz.dltName, 4);
+    memcpy(m_EEPROMData.TimeZoneStdDate, tz.stdDate, 4);
+    memcpy(m_EEPROMData.TimeZoneDltDate, tz.dltDate, 4);
+    CalculateChecksum3();
+}
+
 /*Get DVD Region as Enum */
 unsigned int XKEEPROM::GetDVDRegionVal() {
     uint32_t retVal = *(uint32_t*)&m_EEPROMData.DVDPlaybackKitZone;

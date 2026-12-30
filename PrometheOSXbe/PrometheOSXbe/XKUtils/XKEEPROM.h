@@ -235,6 +235,18 @@ class XKEEPROM {
     void SetVideoStandardVal(unsigned int StandardVal);
     unsigned int GetVideoStandardVal();
 
+    struct TimeZoneData {
+        int32_t bias;       // UTC = local + bias, minutes
+        int32_t stdBias;
+        int32_t dltBias;
+        char stdName[4];    // not terminated
+        char dltName[4];
+        uint8_t stdDate[4]; // month, week (5 = last), weekday (0 = Sunday), hour
+        uint8_t dltDate[4]; // month 0: no daylight saving
+    };
+    void GetTimeZone(TimeZoneData& tz);
+    void SetTimeZone(const TimeZoneData& tz);
+
     BOOL EncryptAndCalculateCRC();
     BOOL EncryptAndCalculateCRC(XBOX_VERSION XBOXVersion);
 

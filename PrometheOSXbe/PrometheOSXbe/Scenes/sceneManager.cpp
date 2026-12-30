@@ -5,6 +5,8 @@
 #include "editFlowScene.h"
 #include "mainScene.h"
 #include "systemInfoScene.h"
+#include "timeZoneScene.h"
+#include "timeScene.h"
 #include "videoSettingsScene.h"
 #include "videoSettingsScene.h"
 #include "audioSettingsScene.h"
@@ -79,7 +81,7 @@ void sceneManager::pushScene(sceneItemEnum sceneItem) {
         sceneItems->add(new utils::intContainer(sceneItemAVSettingsScene));
         sceneItems->add(new utils::intContainer(sceneItemRegionSettingsScene));
         sceneItems->add(new utils::intContainer(sceneItemNetworkSettingsScene));
-        sceneItems->add(new utils::intContainer(sceneItemDateTimeScene));
+        sceneItems->add(new utils::intContainer(sceneItemTimeScene));
 #ifndef TOOLS
         sceneItems->add(new utils::intContainer(sceneItemPrometheOsSettingsScene));
 #else
@@ -142,6 +144,12 @@ void sceneManager::pushScene(sceneItemEnum sceneItem) {
         }
         sceneContainer* container =
             new sceneContainer(sceneItem, new menuScene("Select EEPROM option...", "", sceneItems), "EEPROM Selection");
+        addScene(container);
+    } else if (sceneItem == sceneItemTimeScene) {
+        sceneContainer* container = new sceneContainer(sceneItem, new timeScene(), "Time");
+        addScene(container);
+    } else if (sceneItem == sceneItemTimeZoneScene) {
+        sceneContainer* container = new sceneContainer(sceneItem, new timeZoneScene(), "Time Zone");
         addScene(container);
     } else if (sceneItem == sceneItemDateTimeScene) {
         bool doRtc = settingsManager::getRtcEnable() == true && xboxConfig::getHasXRtc() == true;

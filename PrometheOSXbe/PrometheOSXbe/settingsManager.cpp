@@ -683,11 +683,21 @@ void settingsManager::setLcdContrast(uint8_t contrast) {
 }
 
 bool settingsManager::getRtcEnable() {
-    return mSettingsCurrent.rtcEnable == 1;
+    return (mSettingsCurrent.rtcEnable & 1) != 0;
 }
 
 void settingsManager::setRtcEnable(bool enable) {
-    mSettingsShadow.rtcEnable = enable ? 1 : 0;
+    mSettingsShadow.rtcEnable = (mSettingsShadow.rtcEnable & ~1) | (enable ? 1 : 0);
+    saveSettings();
+}
+
+// NTP is bit 1 of rtcEnable, which keeps the settings layout unchanged
+bool settingsManager::getNtpEnable() {
+    return (mSettingsCurrent.rtcEnable & 2) != 0;
+}
+
+void settingsManager::setNtpEnable(bool enable) {
+    mSettingsShadow.rtcEnable = (mSettingsShadow.rtcEnable & ~2) | (enable ? 2 : 0);
     saveSettings();
 }
 

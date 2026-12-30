@@ -18,6 +18,7 @@ class rtcManager {
     static void writeByte(uint8_t reg, uint8_t value);
     static void setDateTime(rtcDateTime dateTime);
     static rtcDateTime getDateTime();
+    static void writeSystemTimeUtc();
     static void setXboxDateTime(rtcDateTime dateTime);
     static rtcDateTime getXboxDateTime();
 };

@@ -64,6 +64,22 @@ void rtcManager::setDateTime(rtcDateTime dateTime) {
     writeByte(0x0E, DS3231_SQW_1HZ_MODE);
 }
 
+void rtcManager::writeSystemTimeUtc() {
+    RtcI2cLock lock;
+    FILETIME utcFileTime;
+    KeQuerySystemTime((PLARGE_INTEGER)&utcFileTime);
+    SYSTEMTIME utc;
+    FileTimeToSystemTime(&utcFileTime, &utc);
+    writeByte(0x00, COMPOSE_DATE_VALUE(utc.wSecond));
+    writeByte(0x01, COMPOSE_DATE_VALUE(utc.wMinute));
+    writeByte(0x02, COMPOSE_DATE_VALUE(utc.wHour));
+    writeByte(0x03, (uint8_t)utc.wDayOfWeek);
+    writeByte(0x04, COMPOSE_DATE_VALUE(utc.wDay));
+    writeByte(0x05, COMPOSE_DATE_VALUE(utc.wMonth));
+    writeByte(0x06, COMPOSE_DATE_VALUE(utc.wYear % 100));
+    writeByte(0x0E, DS3231_SQW_1HZ_MODE);
+}
+
 rtcDateTime rtcManager::getDateTime() {
     RtcI2cLock lock; // hold the bus across the whole multi-register read
     SYSTEMTIME utcSystemTime;
