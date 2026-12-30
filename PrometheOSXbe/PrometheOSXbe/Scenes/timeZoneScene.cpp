@@ -77,6 +77,11 @@ timeZoneScene::timeZoneScene() {
     memset(&mPick, 0, sizeof(mPick));
     mPickName[0] = 0;
     mSaveOk = false;
+    mDetectThread = NULL;
+    mDetect = 0;
+    mDetectCancel = false;
+    mDetectBuf[0] = 0;
+    mFromDetect = false;
 
     XKEEPROM::TimeZoneData cur;
     XKEEPROM* eeprom = new XKEEPROM();
@@ -117,6 +122,11 @@ timeZoneScene::timeZoneScene() {
 
 timeZoneScene::~timeZoneScene() {
     mCancel = true;
+    mDetectCancel = true;
+    if (mDetectThread) {
+        WaitForSingleObject(mDetectThread, 5000);
+        CloseHandle(mDetectThread);
+    }
     if (mThread) {
         WaitForSingleObject(mThread, 5000); // httpGet polls mCancel
         CloseHandle(mThread);
@@ -133,8 +143,55 @@ DWORD WINAPI timeZoneScene::downloadThread(LPVOID param) {
     return 0;
 }
 
+// ip-api.com sees the public IP, so this runs only when picked
+DWORD WINAPI timeZoneScene::detectThread(LPVOID param) {
+    timeZoneScene* s = (timeZoneScene*)param;
+    uint32_t body = 0, bodyLen = 0;
+    bool ok = netFetch::httpGet("ip-api.com", "/line/?fields=timezone", s->mDetectBuf, sizeof(s->mDetectBuf), &body, &bodyLen, &s->mDetectCancel);
+    if (ok) {
+        // accept zone name characters only
+        uint32_t n = 0;
+        char name[64];
+        for (uint32_t i = 0; i < bodyLen && n < sizeof(name) - 1; i++) {
+            const char c = s->mDetectBuf[body + i];
+            if (c == '\r' || c == '\n')
+                break;
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '/' || c == '_' || c == '-' || c == '+')
+                name[n++] = c;
+            else {
+                n = 0;
+                break;
+            }
+        }
+        name[n] = 0;
+        ok = n >= 3;
+        if (ok)
+            memcpy(s->mDetectBuf, name, n + 1);
+    }
+    s->mDetect = ok ? 1 : 2;
+    return 0;
+}
+
+void timeZoneScene::startDetect() {
+    if (mDetectThread) {
+        WaitForSingleObject(mDetectThread, 1000);
+        CloseHandle(mDetectThread);
+        mDetectThread = NULL;
+    }
+    mDetect = 0;
+    mDetectCancel = false;
+    if (!netFetch::networkUsable()) {
+        mState = StateDetectFailed;
+        return;
+    }
+    mState = StateDetecting;
+    mDetectThread = CreateThread(0, 0, detectThread, this, 0, NULL);
+    if (!mDetectThread)
+        mState = StateDetectFailed;
+}
+
 int timeZoneScene::listCount() const {
-    return mState == StateArea ? areaCount : mZoneCount;
+    return mState == StateArea ? areaCount + 1 : mZoneCount;
 }
 
 void timeZoneScene::buildZoneList(int area) {
@@ -202,13 +259,27 @@ void timeZoneScene::update() {
         }
     }
 
+    if (mState == StateDetecting && mDetect != 0) {
+        if (mDetect == 1) {
+            pick(mDetectBuf);
+            mFromDetect = true;
+            if (!mPick.ok)
+                mState = StateDetectFailed; // unknown name
+        } else {
+            mState = StateDetectFailed;
+        }
+    }
+
     if (inputManager::buttonPressed(JoystickButtonB)) {
-        if (mState == StateZone) {
+        if (mState == StateDetecting || mState == StateDetectFailed) {
+            mDetectCancel = true;
             mState = StateArea;
-            mSel = mArea;
+        } else if (mState == StateZone) {
+            mState = StateArea;
+            mSel = mArea + 1; // entry 0 is detect
             mTop = 0;
         } else if (mState == StateConfirm) {
-            if (mArea == areaCount - 1) {
+            if (mArea == areaCount - 1 || mFromDetect) {
                 mState = StateArea;
             } else {
                 mState = StateZone;
@@ -238,6 +309,11 @@ void timeZoneScene::update() {
         return;
     }
 
+    if (mState == StateDetectFailed && inputManager::buttonPressed(JoystickButtonA)) {
+        startDetect();
+        return;
+    }
+
     if (mState == StateArea || mState == StateZone) {
         const int count = listCount();
         if (inputManager::buttonPressed(JoystickButtonDpadDown))
@@ -254,8 +330,11 @@ void timeZoneScene::update() {
             mTop = mSel - maxItems + 1;
 
         if (inputManager::buttonPressed(JoystickButtonA)) {
-            if (mState == StateArea) {
-                mArea = mSel;
+            if (mState == StateArea && mSel == 0) {
+                startDetect();
+            } else if (mState == StateArea) {
+                mArea = mSel - 1;
+                mFromDetect = false;
                 if (mArea == areaCount - 1) {
                     pick("UTC");
                 } else {
@@ -290,6 +369,12 @@ void timeZoneScene::render() {
     } else if (mState == StateFailed) {
         line(150, 0xffff5a5a, netFetch::networkUsable() ? "Could not download the zone list." : "No network connection.");
         line(172, text, "Check the cable / network settings. \xC2\xA1 Retry");
+    } else if (mState == StateDetecting) {
+        line(150, text, "Asking ip-api.com which time zone this connection is in...");
+        line(172, theme::getTextDisabledColor(), "B cancels");
+    } else if (mState == StateDetectFailed) {
+        line(150, 0xffff5a5a, netFetch::networkUsable() ? "Could not detect the time zone." : "No network connection.");
+        line(172, text, "Pick it from the list instead, or \xC2\xA1 Retry");
     } else if (mState == StateArea || mState == StateZone) {
         line(76, theme::getTextDisabledColor(), "%s", mCurrent);
         line(94, text, mState == StateArea ? "Choose a region" : "%s", areas[mArea]);
@@ -298,7 +383,7 @@ void timeZoneScene::render() {
         int y = 118;
         for (int i = 0; i < shown; i++) {
             int idx = mTop + i;
-            const char* label = mState == StateArea ? (idx == areaCount - 1 ? "UTC (no offset)" : areas[idx]) : mZones[idx].name;
+            const char* label = mState == StateArea ? (idx == 0 ? "Detect from my IP (asks ip-api.com)" : (idx == areaCount ? "UTC (no offset)" : areas[idx - 1])) : mZones[idx].name;
             component::button(mSel == idx, false, label, 160, y, 400, 30);
             y += 40;
         }

@@ -13,12 +13,14 @@ class timeZoneScene : public scene {
     void render();
 
   private:
-    enum State { StateLoading, StateFailed, StateArea, StateZone, StateConfirm, StateSaved };
+    enum State { StateLoading, StateFailed, StateArea, StateZone, StateConfirm, StateSaved, StateDetecting, StateDetectFailed };
     struct Entry {
         uint32_t off;
         char name[44]; // the part after "Area/"
     };
     static DWORD WINAPI downloadThread(LPVOID param);
+    static DWORD WINAPI detectThread(LPVOID param);
+    void startDetect();
     void buildZoneList(int area);
     void pick(const char* fullName);
     void save();
@@ -40,4 +42,9 @@ class timeZoneScene : public scene {
     char mPickName[64];
     char mCurrent[96]; // current EEPROM setting
     bool mSaveOk;
+    HANDLE mDetectThread;
+    volatile int mDetect; // 0 running, 1 got an answer, 2 failed
+    volatile bool mDetectCancel;
+    char mDetectBuf[512];
+    bool mFromDetect;
 };
