@@ -314,7 +314,7 @@ char* xboxConfig::getVideoStandardString() {
         return strdup("NTSC-J");
     } else if (getVideoStandardPALI50() == true) {
         return strdup("PAL-I (50hz)");
-    } else if (getVideoStandardPALI50() == true) {
+    } else if (getVideoStandardPALI60() == true) {
         return strdup("PAL-I (60hz)");
     }
     return strdup("Invalid");
