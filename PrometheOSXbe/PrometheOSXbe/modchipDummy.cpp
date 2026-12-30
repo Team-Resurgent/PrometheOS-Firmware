@@ -259,7 +259,9 @@ void modchipDummy::eraseBank(uint8_t bank, bool isUpdate) {
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
         if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(memOffset + offset);
+            if (!sectorErase(memOffset + offset)) {
+                break;
+            }
         }
         offset += 8192;
     }
@@ -561,6 +563,7 @@ bool modchipDummy::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipDummy::sectorErase(uint32_t offset) {
+bool modchipDummy::sectorErase(uint32_t offset) {
     memset(mFlashData + offset, 0, 8192);
+    return true;
 }

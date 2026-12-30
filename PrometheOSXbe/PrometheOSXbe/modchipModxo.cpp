@@ -1,4 +1,5 @@
 #include "modchipModxo.h"
+#include "flashWait.h"
 #include "crc32.h"
 #include "settingsManager.h"
 #include "globalDefines.h"
@@ -125,9 +126,7 @@ modchipModxo::modchipModxo() {
 }
 
 void modchipModxo::setLedColor(uint8_t ledColor) {
-    do {
-        Sleep(10);
-    } while (inputByte(MODXO_REGISTER_LED_COMMAND) == 0);
+    flashWait::port(MODXO_REGISTER_LED_COMMAND, false, 10);
 
     outputByte(MODXO_REGISTER_LED_COMMAND, MODXO_LED_CMD_SELECT_STRIP);
     outputByte(MODXO_REGISTER_LED_DATA, 0);
@@ -144,9 +143,7 @@ void modchipModxo::setLedColor(uint8_t ledColor) {
 }
 
 void modchipModxo::setFixedLedColor(uint8_t ledColor) {
-    do {
-        Sleep(10);
-    } while (inputByte(MODXO_REGISTER_LED_COMMAND) == 0);
+    flashWait::port(MODXO_REGISTER_LED_COMMAND, false, 10);
 
     outputByte(MODXO_REGISTER_LED_COMMAND, MODXO_LED_CMD_SELECT_COLOR);
     outputByte(MODXO_REGISTER_LED_DATA, ledColor);
@@ -293,7 +290,9 @@ void modchipModxo::eraseBank(uint8_t bank, bool isUpdate) {
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
         if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(offset);
+            if (!sectorErase(offset)) {
+                break;
+            }
         }
         offset += 4096;
     }
@@ -329,18 +328,16 @@ void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, 
         if (needsFlush && (i & 0xfff) == 0xfff) {
             needsFlush = false;
             outputByte(MODXO_REGISTER_MEM_FLUSH, sector);
-            do {
-                Sleep(2);
-            } while (inputByte(MODXO_REGISTER_MEM_FLUSH) != 0);
+            if (!flashWait::port(MODXO_REGISTER_MEM_FLUSH, true, 2)) {
+                break;
+            }
             sector++;
         }
     }
 
     if (needsFlush) {
         outputByte(MODXO_REGISTER_MEM_FLUSH, sector);
-        do {
-            Sleep(2);
-        } while (inputByte(MODXO_REGISTER_MEM_FLUSH) != 0);
+        flashWait::port(MODXO_REGISTER_MEM_FLUSH, true, 2);
     }
 
     setBank(MODXO_BANK_BOOTLOADER);
@@ -540,18 +537,16 @@ void modchipModxo::saveSettings(settingsState& settings) {
         if (needsFlush && ((MODXO_SETTINGS_OFFSET + i) & 0xfff) == 0xfff) {
             needsFlush = false;
             outputByte(MODXO_REGISTER_MEM_FLUSH, sector);
-            do {
-                Sleep(2);
-            } while (inputByte(MODXO_REGISTER_MEM_FLUSH) != 0);
+            if (!flashWait::port(MODXO_REGISTER_MEM_FLUSH, true, 2)) {
+                break;
+            }
             sector++;
         }
     }
 
     if (needsFlush) {
         outputByte(MODXO_REGISTER_MEM_FLUSH, sector);
-        do {
-            Sleep(2);
-        } while (inputByte(MODXO_REGISTER_MEM_FLUSH) != 0);
+        flashWait::port(MODXO_REGISTER_MEM_FLUSH, true, 2);
     }
 
     delete (settingsData);
@@ -758,16 +753,14 @@ bool modchipModxo::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipModxo::sectorErase(uint32_t offset) {
+bool modchipModxo::sectorErase(uint32_t offset) {
     if (isProtectedMemOffset(offset)) {
-        return;
+        return true;
     }
 
     outputByte(MODXO_REGISTER_MEM_ERASE, 'D');
     outputByte(MODXO_REGISTER_MEM_ERASE, 'I');
     outputByte(MODXO_REGISTER_MEM_ERASE, 'E');
     outputByte(MODXO_REGISTER_MEM_ERASE, (uint8_t)(offset >> 12));
-    do {
-        Sleep(2);
-    } while (inputByte(MODXO_REGISTER_MEM_ERASE) != 0);
+    return flashWait::port(MODXO_REGISTER_MEM_ERASE, true, 2);
 }

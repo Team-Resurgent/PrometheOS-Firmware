@@ -106,24 +106,31 @@ uint64_t WINAPI flashUpdate::process(void* param) {
 
             bool isUpdate = mRecovery ? false : mUpdate;
 
-            setResponse(data, flashUpdateErasing);
-            context::getModchip()->eraseBank(bank, isUpdate);
-
             if (memOffset < flashData->size) {
                 utils::dataContainer* bankData = new utils::dataContainer(flashData->data, bankSize, bankSize);
                 memcpy(bankData->data, flashData->data + (memOffset % flashData->size), bankSize);
 
-                setResponse(data, flashUpdateWriting);
-                context::getModchip()->writeBank(bank, bankData, isUpdate);
+                bool verified = false;
+                for (int attempt = 0; attempt < 3 && !verified; attempt++) {
+                    setResponse(data, flashUpdateErasing);
+                    context::getModchip()->eraseBank(bank, isUpdate);
 
-                setResponse(data, flashUpdateVerifying);
-                if (context::getModchip()->verifyBank(bank, bankData, isUpdate) == false) {
+                    setResponse(data, flashUpdateWriting);
+                    context::getModchip()->writeBank(bank, bankData, isUpdate);
+
+                    setResponse(data, flashUpdateVerifying);
+                    verified = context::getModchip()->verifyBank(bank, bankData, isUpdate);
+                }
+                delete (bankData);
+
+                if (!verified) {
                     setResponse(data, flashUpdateVerificationFailed);
-                    delete (bankData);
                     delete (flashData);
                     return 0;
                 }
-                delete (bankData);
+            } else {
+                setResponse(data, flashUpdateErasing);
+                context::getModchip()->eraseBank(bank, isUpdate);
             }
         }
 

@@ -1,4 +1,5 @@
 #include "modchipAladdin2mb.h"
+#include "flashWait.h"
 #include "crc32.h"
 #include "settingsManager.h"
 #include "globalDefines.h"
@@ -182,7 +183,9 @@ void modchipAladdin2mb::eraseBank(uint8_t bank, bool isUpdate) {
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
         if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(offset);
+            if (!sectorErase(offset)) {
+                break;
+            }
         }
         offset += 4096;
     }
@@ -215,9 +218,9 @@ void modchipAladdin2mb::writeBank(uint8_t bank, utils::dataContainer* dataContai
         lpcMemMap[0] = 0x40;
         lpcMemMap[i] = value;
         lpcMemMap[0] = 0x70;
-        uint8_t status = lpcMemMap[0];
-        while ((lpcMemMap[0] & 0x80) != 0x80)
-            ;
+        if (!flashWait::ready(lpcMemMap, flashWait::programMs)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xff;
 
@@ -392,9 +395,9 @@ void modchipAladdin2mb::saveSettings(settingsState& settings) {
         lpcMemMap[0] = 0x40;
         lpcMemMap[ALADDIN2MB_SETTINGS_OFFSET + i] = value;
         lpcMemMap[0] = 0x70;
-        uint8_t status = lpcMemMap[0];
-        while ((lpcMemMap[0] & 0x80) != 0x80)
-            ;
+        if (!flashWait::ready(lpcMemMap, flashWait::programMs)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xff;
 
@@ -586,7 +589,7 @@ bool modchipAladdin2mb::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipAladdin2mb::sectorErase(uint32_t offset) {
+bool modchipAladdin2mb::sectorErase(uint32_t offset) {
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
 
     // Unprotect mem if needed
@@ -614,7 +617,7 @@ void modchipAladdin2mb::sectorErase(uint32_t offset) {
     lpcMemMap[0] = 0x30;
     lpcMemMap[offset] = 0xD0;
     lpcMemMap[0] = 0x70;
-    while ((lpcMemMap[0] & 0x80) != 0x80)
-        ;
+    const bool done = flashWait::ready(lpcMemMap, flashWait::eraseMs);
     lpcMemMap[0] = 0xff;
+    return done;
 }

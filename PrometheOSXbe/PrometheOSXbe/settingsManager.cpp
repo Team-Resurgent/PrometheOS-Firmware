@@ -290,8 +290,12 @@ void moveBank(uint8_t sourceId, uint8_t destId, uint8_t slots) {
     uint8_t destBank = context::getModchip()->getBankFromIdAndSlots(destId, slots);
 
     utils::dataContainer* bankData = context::getModchip()->readBank(sourceBank, false);
-    context::getModchip()->eraseBank(destBank, false);
-    context::getModchip()->writeBank(destBank, bankData, false);
+    bool verified = false;
+    for (int attempt = 0; attempt < 3 && !verified; attempt++) {
+        context::getModchip()->eraseBank(destBank, false);
+        context::getModchip()->writeBank(destBank, bankData, false);
+        verified = context::getModchip()->verifyBank(destBank, bankData, false);
+    }
     delete (bankData);
 
     memcpy(&mSettingsShadow.banks[destId], &mSettingsShadow.banks[sourceId], sizeof(bankInfo));

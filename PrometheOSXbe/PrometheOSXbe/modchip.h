@@ -93,5 +93,5 @@ class modchip {
     virtual bool isEraseMemOffset(uint32_t memOffset) = 0;
     virtual bool isProtectedMemOffset(uint32_t memOffset) = 0;
     virtual bool isSettingsMemOffset(uint32_t memOffset) = 0;
-    virtual void sectorErase(uint32_t offset) = 0;
+    virtual bool sectorErase(uint32_t offset) = 0;
 };

@@ -1,4 +1,5 @@
 #include "modchipSmartxx.h"
+#include "flashWait.h"
 #include "crc32.h"
 #include "settingsManager.h"
 #include "globalDefines.h"
@@ -283,7 +284,9 @@ void modchipSmartxx::eraseBank(uint8_t bank, bool isUpdate) {
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + offset;
         if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(memOffset + offset);
+            if (!sectorErase(memOffset + offset)) {
+                break;
+            }
         }
         offset += 8192;
     }
@@ -321,8 +324,9 @@ void modchipSmartxx::writeBank(uint8_t bank, utils::dataContainer* dataContainer
         lpcMemMap[mSequenceAddressMangled] = mSequenceCommandMangled;
         lpcMemMap[mUnlockCycleAddressMangled] = utils::smartxxMangleCommand(0xA0);
         lpcMemMap[flashOffset] = value;
-        while (lpcMemMap[flashOffset] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[flashOffset], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = utils::smartxxMangleCommand(0xF0);
     outputByte(SMARTXX_REGISTER_FLASH_ENABLE, 0);
@@ -533,8 +537,9 @@ void modchipSmartxx::saveSettings(settingsState& settings) {
         lpcMemMap[mSequenceAddressMangled] = mSequenceCommandMangled;
         lpcMemMap[mUnlockCycleAddressMangled] = utils::smartxxMangleCommand(0xA0);
         lpcMemMap[SMARTXX_SETTINGS_OFFSET + i] = value;
-        while (lpcMemMap[SMARTXX_SETTINGS_OFFSET + i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[SMARTXX_SETTINGS_OFFSET + i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = utils::smartxxMangleCommand(0xF0);
     outputByte(SMARTXX_REGISTER_FLASH_ENABLE, 0);
@@ -731,9 +736,9 @@ bool modchipSmartxx::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipSmartxx::sectorErase(uint32_t offset) {
+bool modchipSmartxx::sectorErase(uint32_t offset) {
     if (isProtectedMemOffset(offset)) {
-        return;
+        return true;
     }
 
     uint32_t mangledOffset = utils::smartxxMangleFlashAddress(offset);
@@ -747,9 +752,9 @@ void modchipSmartxx::sectorErase(uint32_t offset) {
     lpcMemMap[mUnlockCycleAddressMangled] = mUnlockCycleCommandMangled;
     lpcMemMap[mSequenceAddressMangled] = mSequenceCommandMangled;
     lpcMemMap[mangledOffset] = utils::smartxxMangleCommand(0x30);
-    while (lpcMemMap[mangledOffset] != lpcMemMap[mangledOffset])
-        ;
+    const bool done = flashWait::erased(&lpcMemMap[mangledOffset]);
     lpcMemMap[0] = utils::smartxxMangleCommand(0xF0);
 
     outputByte(SMARTXX_REGISTER_FLASH_ENABLE, 0);
+    return done;
 }

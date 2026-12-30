@@ -1,4 +1,5 @@
 #include "modchipAladdin1mb.h"
+#include "flashWait.h"
 #include "crc32.h"
 #include "settingsManager.h"
 #include "globalDefines.h"
@@ -107,7 +108,9 @@ void modchipAladdin1mb::eraseBank(uint8_t bank, bool isUpdate) {
     while (offset < bankSize) {
         uint32_t currentOffset = memOffset + startOffset + offset;
         if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset)) {
-            sectorErase(offset);
+            if (!sectorErase(offset)) {
+                break;
+            }
         }
         offset += 4096;
     }
@@ -140,8 +143,9 @@ void modchipAladdin1mb::writeBank(uint8_t bank, utils::dataContainer* dataContai
         lpcMemMap[0x2AAA] = 0x55;
         lpcMemMap[0x5555] = 0xA0;
         lpcMemMap[i] = value;
-        while (lpcMemMap[i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xF0;
 
@@ -300,8 +304,9 @@ void modchipAladdin1mb::saveSettings(settingsState& settings) {
         lpcMemMap[0x2AAA] = 0x55;
         lpcMemMap[0x5555] = 0xA0;
         lpcMemMap[ALADDIN1MB_SETTINGS_OFFSET + i] = value;
-        while (lpcMemMap[ALADDIN1MB_SETTINGS_OFFSET + i] != value)
-            ;
+        if (!flashWait::programmed(&lpcMemMap[ALADDIN1MB_SETTINGS_OFFSET + i], value)) {
+            break;
+        }
     }
     lpcMemMap[0] = 0xF0;
 
@@ -493,7 +498,7 @@ bool modchipAladdin1mb::isSettingsMemOffset(uint32_t memOffset) {
     return false;
 }
 
-void modchipAladdin1mb::sectorErase(uint32_t offset) {
+bool modchipAladdin1mb::sectorErase(uint32_t offset) {
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
     lpcMemMap[0x5555] = 0xAA;
     lpcMemMap[0x2AAA] = 0x55;
@@ -501,7 +506,7 @@ void modchipAladdin1mb::sectorErase(uint32_t offset) {
     lpcMemMap[0x5555] = 0xAA;
     lpcMemMap[0x2AAA] = 0x55;
     lpcMemMap[offset] = 0x30;
-    while (lpcMemMap[0] != lpcMemMap[0])
-        ;
+    const bool done = flashWait::erased(&lpcMemMap[0]);
     lpcMemMap[0x5555] = 0xF0;
+    return done;
 }

@@ -67,7 +67,7 @@ class modchipXchanger : public modchip {
     bool isEraseMemOffset(uint32_t memOffset);
     bool isProtectedMemOffset(uint32_t memOffset);
     bool isSettingsMemOffset(uint32_t memOffset);
-    void sectorErase(uint32_t offset);
+    bool sectorErase(uint32_t offset);
 
   private:
     uint8_t mBank;

@@ -95,14 +95,19 @@ uint64_t WINAPI flashBank::process(void* param) {
         return 0;
     }
 
-    setResponse(data, flashBankErasing);
-    settingsManager::eraseBank(bankId, bankData->size);
+    bool verified = false;
+    for (int attempt = 0; attempt < 3 && !verified; attempt++) {
+        setResponse(data, flashBankErasing);
+        settingsManager::eraseBank(bankId, bankData->size);
 
-    setResponse(data, flashBankWriting);
-    settingsManager::writeBank(bankId, bankData, data->bankName, data->ledColor);
+        setResponse(data, flashBankWriting);
+        settingsManager::writeBank(bankId, bankData, data->bankName, data->ledColor);
 
-    setResponse(data, flashBankVerifying);
-    if (settingsManager::verifyBank(bankId, bankData) == false) {
+        setResponse(data, flashBankVerifying);
+        verified = settingsManager::verifyBank(bankId, bankData);
+    }
+
+    if (!verified) {
         setResponse(data, flashBankVerificationFailed);
         delete (bankData);
         return 0;
