@@ -217,7 +217,7 @@ bool sdcard::get_volume_space()
 uint64_t sdcard::get_volume_total()
 {
 	lpcWindow::sendCustomCommandData(SDCARD_COMMAND_GET_VOLUME_TOTAL, SDCARD_VOLUME_SPACE_DWORD_HIGH);
-	uint64_t result = lpcWindow::readLong() << 32;
+	uint64_t result = (uint64_t)lpcWindow::readLong() << 32;
 	lpcWindow::sendCustomCommandData(SDCARD_COMMAND_GET_VOLUME_TOTAL, SDCARD_VOLUME_SPACE_DWORD_LOW);
 	result |= lpcWindow::readLong();
 	return result;
@@ -226,7 +226,7 @@ uint64_t sdcard::get_volume_total()
 uint64_t sdcard::get_volume_free()
 {
 	lpcWindow::sendCustomCommandData(SDCARD_COMMAND_GET_VOLUME_FREE, SDCARD_VOLUME_SPACE_DWORD_HIGH);
-	uint64_t result = lpcWindow::readLong() << 32;
+	uint64_t result = (uint64_t)lpcWindow::readLong() << 32;
 	lpcWindow::sendCustomCommandData(SDCARD_COMMAND_GET_VOLUME_FREE, SDCARD_VOLUME_SPACE_DWORD_LOW);
 	result |= lpcWindow::readLong();
 	return result;
