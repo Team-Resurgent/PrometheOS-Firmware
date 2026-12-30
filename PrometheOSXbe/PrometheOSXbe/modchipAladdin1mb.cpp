@@ -273,8 +273,7 @@ void modchipAladdin1mb::loadSettings(settingsState& settings) {
 
     setBank(ALADDIN1MB_BANK_BOOTLOADER);
 
-    if (checksum != settings.checksum ||
-        versioning::compareVersion(settings.version, settingsManager::getVersion()) != 0) {
+    if (checksum != settings.checksum) {
         settingsManager::initSettings();
         settingsManager::saveSettings();
     }

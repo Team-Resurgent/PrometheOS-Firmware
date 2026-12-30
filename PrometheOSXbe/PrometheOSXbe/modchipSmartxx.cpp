@@ -504,8 +504,7 @@ void modchipSmartxx::loadSettings(settingsState& settings) {
 
     setBank(SMARTXX_BANK_BOOTLOADER);
 
-    if (checksum != settings.checksum ||
-        versioning::compareVersion(settings.version, settingsManager::getVersion()) != 0) {
+    if (checksum != settings.checksum) {
         settingsManager::initSettings();
         settingsManager::saveSettings();
     }

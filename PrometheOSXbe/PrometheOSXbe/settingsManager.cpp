@@ -80,6 +80,10 @@ void settingsManager::loadSettings() {
 #ifndef TOOLS
     context::getModchip()->loadSettings(mSettingsCurrent);
     memcpy(&mSettingsShadow, &mSettingsCurrent, sizeof(mSettingsCurrent));
+    if (versioning::compareVersion(mSettingsShadow.version, getVersion()) != 0) {
+        mSettingsShadow.version = getVersion();
+        saveSettings();
+    }
 #else
     initSettings();
 #endif

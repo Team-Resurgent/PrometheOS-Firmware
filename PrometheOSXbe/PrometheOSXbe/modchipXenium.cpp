@@ -376,8 +376,7 @@ void modchipXenium::loadSettings(settingsState& settings) {
 
     setBank(XENIUM_BANK_BOOTLOADER);
 
-    if (checksum != settings.checksum ||
-        versioning::compareVersion(settings.version, settingsManager::getVersion()) != 0) {
+    if (checksum != settings.checksum) {
         settingsManager::initSettings();
         settingsManager::saveSettings();
     }
@@ -600,7 +599,7 @@ bool modchipXenium::isEraseMemOffset(uint32_t memOffset) {
     if (memOffset >= 0x1f0000 && memOffset <= 0x1f7fff) {
         return (memOffset % 32768) == 0;
     }
-    if (memOffset >= 0x1f8000 && memOffset <= 0x1fbfff) {
+    if (memOffset >= 0x1f8000 && memOffset <= 0x1f9fff) {
         return (memOffset % 8192) == 0;
     }
     if (memOffset >= 0x1fc000 && memOffset <= 0x1fffff) {
@@ -617,7 +616,7 @@ bool modchipXenium::isProtectedMemOffset(uint32_t memOffset) {
 }
 
 bool modchipXenium::isSettingsMemOffset(uint32_t memOffset) {
-    if (memOffset >= 0x1fa000 && memOffset <= 0x1fbfff) {
+    if (memOffset >= 0x1f8000 && memOffset <= 0x1f9fff) {
         return true;
     }
     return false;
