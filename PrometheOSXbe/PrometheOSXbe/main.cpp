@@ -663,6 +663,14 @@ bool SupportsMode( DISPLAY_MODE mode, DWORD dwVideoStandard, DWORD dwVideoFlags 
     if( mode.dwFreq == 50 && (dwVideoStandard != XC_VIDEO_STANDARD_PAL_I))
         return false;
 
+    // Prefer 60Hz when PAL 60 is enabled
+    if( mode.dwFreq == 50 && (dwVideoFlags & XC_VIDEO_FLAGS_PAL_60Hz) )
+        return false;
+
+    // PAL has no progressive modes
+    if( mode.fProgressive && dwVideoStandard == XC_VIDEO_STANDARD_PAL_I )
+        return false;
+
     // Need to check for widescreen on 480 modes only - 
     // 720p and 1080i are by definition widescreen.
     if( mode.dwHeight == 480 && mode.fWideScreen && !(dwVideoFlags & XC_VIDEO_FLAGS_WIDESCREEN ) )
