@@ -20,6 +20,9 @@
 #define SSFN_free free
 #include "ssfn.h"
 
+// Skins use PNG and JPEG only
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ASSERT(x)
 #include "stb_image.h"
