@@ -157,6 +157,8 @@ class settingsManager {
     static void setLcdContrast(uint8_t contrast);
     static bool getRtcEnable();
     static void setRtcEnable(bool enable);
+    static bool getNtpEnable();
+    static void setNtpEnable(bool enable);
     static uint8_t getDriveSetup();
     static void setDriveSetup(uint8_t driveSetup);
     static uint8_t getUdmaMode(bool master = true);

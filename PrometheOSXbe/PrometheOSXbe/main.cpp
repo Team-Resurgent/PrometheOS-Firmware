@@ -1,3 +1,4 @@
+#include "ntpClient.h"
 #include "stdafx.h"
 #include <xtl.h>
 #include <string>
@@ -953,6 +954,7 @@ void __cdecl main() {
     xboxConfig::init();
     xboxConfig::autoFix();
     settingsManager::loadSettings();
+    ntpClient::start();
 
     if (settingsManager::getRtcEnable() == true && xboxConfig::getHasXRtc() == true) {
         rtcDateTime dateTime = rtcManager::getDateTime();

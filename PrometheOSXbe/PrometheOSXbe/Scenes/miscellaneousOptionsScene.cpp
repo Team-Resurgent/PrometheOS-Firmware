@@ -25,12 +25,8 @@ void miscellaneousOptionsScene::update() {
         return;
     }
 
-    int32_t itemCount = 4;
+    int32_t itemCount = 3;
     if (context::getModchip()->getSupportInfo(true).supportsLed == false) {
-        itemCount = itemCount - 1;
-    }
-
-    if (xboxConfig::getHasXRtc() == false) {
         itemCount = itemCount - 1;
     }
 
@@ -79,16 +75,6 @@ void miscellaneousOptionsScene::update() {
                 return;
             }
         }
-
-        if (xboxConfig::getHasXRtc() == true) {
-            index++;
-
-            if (mSelectedControl == index) {
-                bool rtcEnable = settingsManager::getRtcEnable();
-                settingsManager::setRtcEnable(!rtcEnable);
-                return;
-            }
-        }
     }
 
     // Right Trigger
@@ -124,16 +110,6 @@ void miscellaneousOptionsScene::update() {
                 return;
             }
         }
-
-        if (xboxConfig::getHasXRtc() == true) {
-            index++;
-
-            if (mSelectedControl == index) {
-                bool rtcEnable = settingsManager::getRtcEnable();
-                settingsManager::setRtcEnable(!rtcEnable);
-                return;
-            }
-        }
     }
 }
 
@@ -150,8 +126,6 @@ void miscellaneousOptionsScene::render() {
     char* minFanSpeed = stringUtility::formatString("Min Fan Speed: %s", fanSpeed == 0 ? "Auto" : fanSpeedStr);
     char* driveSetup = stringUtility::formatString("Drive Setup: %s", driveModes[settingsManager::getDriveSetup()]);
     char* ledColor = stringUtility::formatString("LED Color: %s", ledColors[settingsManager::getLedColor()]);
-    char* rtcEnable =
-        stringUtility::formatString("RTC Enabled: %s", settingsManager::getRtcEnable() == true ? "Yes" : "No");
 
     pointerVector<char*>* menuItems = new pointerVector<char*>(false);
     menuItems->add(strdup(minFanSpeed));
@@ -159,10 +133,6 @@ void miscellaneousOptionsScene::render() {
 
     if (context::getModchip()->getSupportInfo(true).supportsLed == true) {
         menuItems->add(strdup(ledColor));
-    }
-
-    if (xboxConfig::getHasXRtc() == true) {
-        menuItems->add(strdup(rtcEnable));
     }
 
     int32_t maxItems = 7;
@@ -186,7 +156,6 @@ void miscellaneousOptionsScene::render() {
     }
 
     free(fanSpeedStr);
-    free(rtcEnable);
     free(ledColor);
     free(driveSetup);
     free(minFanSpeed);

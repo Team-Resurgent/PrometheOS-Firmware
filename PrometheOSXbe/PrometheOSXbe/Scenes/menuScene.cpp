@@ -94,6 +94,8 @@ void menuScene::render() {
                 menuText = strdup("Utilities");
             } else if (sceneItem == sceneItemEepromToolsScene) {
                 menuText = strdup("EEPROM Tools");
+            } else if (sceneItem == sceneItemTimeScene) {
+                menuText = strdup("Time");
             } else if (sceneItem == sceneItemDateTimeScene) {
                 bool doRtc = settingsManager::getRtcEnable() == true && xboxConfig::getHasXRtc() == true;
                 menuText = strdup(doRtc ? "X-RTC" : "Date Time");
