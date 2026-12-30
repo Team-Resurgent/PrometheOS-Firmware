@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xboxinternals.h"
+#include "fileUpload.h"
 #include "pointerVector.h"
 #include "utils.h"
 #include <xtl.h>
@@ -50,6 +51,7 @@ typedef struct HttpClientSocket {
     int totalReceived;
     utils::dataContainer* dataOut;
     uint32_t totalSent;
+    fileUpload* upload;
 
     HttpClientSocket() {
         socket = 0;
@@ -60,12 +62,14 @@ typedef struct HttpClientSocket {
         totalReceived = 0;
         dataOut = NULL;
         totalSent = 0;
+        upload = NULL;
     }
 
     ~HttpClientSocket() {
         delete (this->requestBody);
         delete (this->dataIn);
         delete (this->dataOut);
+        delete (this->upload);
     }
 
 } HttpClientSocket;
@@ -74,6 +78,8 @@ typedef utils::dataContainer* (*HttpOnGetCallback)(const char* path, const char*
 typedef utils::dataContainer* (*HttpOnPostCallback)(
     const char* path, const char* query, pointerVector<FormPart*>* formParts);
 typedef void (*HttpOnResponseSentCallback)();
+// Returns the file to stream an upload to, or NULL to buffer the request
+typedef char* (*HttpOnUploadCallback)(const char* path, const char* query);
 
 class httpServer {
   public:
@@ -87,12 +93,15 @@ class httpServer {
     static void removeOnPostCallback();
     static void registerOnResponseSentCallback(HttpOnResponseSentCallback callback);
     static void removeOnResponseSentCallback();
+    static void registerOnUploadCallback(HttpOnUploadCallback callback);
     static char* getMimeType(const char* extension);
 
   private:
     static bool WINAPI listenThread(LPVOID lParam);
     static RequestBody* getRequestBody(utils::dataContainer* input, uint32_t& index);
     static void refresh();
+    static bool beginUpload(HttpClientSocket* client);
+    static void receiveUpload(HttpClientSocket* client);
     static char* getLine(utils::dataContainer* input, uint32_t& index);
     static pointerVector<char*>* getHeaders(utils::dataContainer* input, uint32_t& index);
     static pointerVector<char*>* getHeaderValueParts(pointerVector<char*>* headers, const char* header);
