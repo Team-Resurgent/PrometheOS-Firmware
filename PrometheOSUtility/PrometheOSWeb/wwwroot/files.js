@@ -1,6 +1,11 @@
 let currentPath = "";
 let drivesMounted = false;
 let nameDialogResolve = null;
+let uploadBusy = false;
+
+window.onbeforeunload = function () {
+    return uploadBusy ? true : undefined;
+};
 
 window.onload = function () {
     document.getElementById("year").textContent = new Date().getFullYear();
@@ -76,7 +81,7 @@ function onFileListClick(event) {
     } else if (action === "rename") {
         renameEntry(path, el.getAttribute("data-name"));
     } else if (action === "delete") {
-        deleteEntry(path);
+        deleteEntry(path, el.hasAttribute("data-dir"));
     }
 }
 
@@ -278,7 +283,8 @@ async function loadPath(path) {
                 }
                 html += "<a role=\"button\" class=\"outline\" href=\"javascript:void(0)\" data-action=\"rename\" data-path=\""
                     + pathAttr + "\" data-name=\"" + nameAttr + "\">Rename</a>";
-                html += " <a role=\"button\" class=\"outline\" href=\"javascript:void(0)\" data-action=\"delete\" data-path=\""
+                html += " <a role=\"button\" class=\"outline\" href=\"javascript:void(0)\" data-action=\"delete\""
+                    + (isNavigableEntry(entry) ? " data-dir" : "") + " data-path=\""
                     + pathAttr + "\">Delete</a>";
             }
             html += "</td></tr>";
@@ -290,8 +296,9 @@ async function loadPath(path) {
     }
 }
 
-async function deleteEntry(path) {
-    if (!window.confirm("Delete " + path + "?")) {
+async function deleteEntry(path, isDir) {
+    const prompt = isDir ? "Delete the folder " + path + " and everything in it?" : "Delete " + path + "?";
+    if (!window.confirm(prompt)) {
         return;
     }
 
@@ -356,10 +363,78 @@ async function renameEntry(path, currentName) {
     }
 }
 
-async function uploadSelectedFile() {
-    const input = document.getElementById("uploadFile");
-    if (!input.files || input.files.length === 0) {
-        Promethe.toast("Choose a file first.", "error");
+function joinPath(path, name) {
+    return path.endsWith("\\") ? path + name : path + "\\" + name;
+}
+
+// Returns why the drive would refuse a name, or ""
+function nameProblem(parts, isSdCard) {
+    for (const part of parts) {
+        const bad = part.match(isSdCard ? /[<>:"*?|\x00-\x1f]/g : /[<>:"*?|+,;=\x00-\x1f]/g);
+        if (bad) {
+            return "the drive does not allow " + Array.from(new Set(bad)).join(" ") + " in names";
+        }
+        if (part.indexOf("..") >= 0) {
+            return "names cannot contain ..";
+        }
+        const length = new TextEncoder().encode(part).length;
+        const limit = isSdCard ? 255 : 42;
+        if (length > limit) {
+            return "name is " + length + " characters, the limit is " + limit;
+        }
+    }
+    return "";
+}
+
+function chooseInto(id) {
+    if (!uploadBusy) {
+        document.getElementById(id).click();
+    }
+}
+
+function selectedInput() {
+    const folder = document.getElementById("uploadFolder");
+    return folder.files.length ? folder : document.getElementById("uploadFile");
+}
+
+function showSelection() {
+    const input = selectedInput();
+    const files = Array.from(input.files);
+    const size = Promethe.formatBytes(files.reduce(function (sum, file) {
+        return sum + file.size;
+    }, 0));
+
+    let text = "Nothing selected";
+    if (files.length > 0 && input.id === "uploadFolder") {
+        text = files[0].webkitRelativePath.split("/")[0] + " - " + files.length + " file(s), " + size;
+    } else if (files.length === 1) {
+        text = files[0].name;
+    } else if (files.length > 1) {
+        text = files.length + " files, " + size;
+    }
+    document.getElementById("uploadSummary").textContent = text;
+}
+
+function selectionChanged(input) {
+    showReport("");
+    document.getElementById(input.id === "uploadFile" ? "uploadFolder" : "uploadFile").value = "";
+    showSelection();
+}
+
+function showReport(text) {
+    const report = document.getElementById("uploadReport");
+    report.textContent = text;
+    report.hidden = !text;
+}
+
+async function uploadSelectedFiles() {
+    if (uploadBusy) {
+        return;
+    }
+
+    const input = selectedInput();
+    if (input.files.length === 0) {
+        Promethe.toast("Choose files or a folder first.", "error");
         return;
     }
 
@@ -368,23 +443,72 @@ async function uploadSelectedFile() {
         return;
     }
 
-    const file = input.files[0];
-    const destination = currentPath.endsWith("\\") ? currentPath + file.name : currentPath + "\\" + file.name;
-    const formData = new FormData();
-    formData.append("file", file);
+    const base = currentPath;
+    const files = Array.from(input.files);
+    const button = document.getElementById("uploadButton");
+    const failed = [];
+    const made = {};
+    let done = 0;
+    let lost = 0;
 
-    try {
-        const response = await fetch("/api/uploadfile?" + encodeURIComponent(destination), {
-            method: "POST",
-            body: formData
-        });
-        if (!response.ok) {
-            throw new Error("upload failed");
+    showReport("");
+    uploadBusy = true;
+
+    // One request at a time
+    for (let i = 0; i < files.length && lost < 3; i++) {
+        const parts = (files[i].webkitRelativePath || files[i].name).split("/");
+        button.textContent = files.length > 1 ? (i + 1) + " / " + files.length : "Upload";
+
+        const problem = nameProblem(parts, /^SDCARD:/i.test(base));
+        if (problem) {
+            failed.push(parts.join("\\") + " - " + problem);
+            continue;
         }
-        Promethe.toast("Upload complete.", "success");
-        input.value = "";
-        loadPath(currentPath);
-    } catch (error) {
-        Promethe.toast("Upload failed.", "error");
+
+        try {
+            let folder = base;
+            for (let d = 0; d < parts.length - 1; d++) {
+                folder = joinPath(folder, parts[d]);
+                if (!made[folder]) {
+                    await Promethe.api("createdir?" + encodeURIComponent(folder));
+                    made[folder] = true;
+                }
+            }
+
+            const data = new FormData();
+            data.append("file", files[i]);
+            const response = await fetch("/api/uploadfile?" + encodeURIComponent(joinPath(folder, parts[parts.length - 1])), {
+                method: "POST",
+                body: data
+            });
+            lost = 0;
+            if (response.ok) {
+                done++;
+            } else {
+                failed.push(parts.join("\\") + " - " + (response.statusText || "error " + response.status));
+            }
+        } catch (error) {
+            lost++;
+            failed.push(parts.join("\\") + " - connection failed");
+        }
+    }
+
+    uploadBusy = false;
+    button.textContent = "Upload";
+    input.value = "";
+    showSelection();
+
+    if (failed.length) {
+        const skipped = files.length - done - failed.length;
+        Promethe.toast("Uploaded " + done + " of " + files.length + ".", "error");
+        showReport("Not uploaded:\n" + failed.slice(0, 15).join("\n")
+            + (failed.length > 15 ? "\n... and " + (failed.length - 15) + " more" : "")
+            + (skipped ? "\nStopped after losing the connection, " + skipped + " not tried." : ""));
+    } else {
+        Promethe.toast(files.length > 1 ? "Uploaded " + done + " files." : "Upload complete.", "success");
+    }
+
+    if (currentPath === base) {
+        loadPath(base);
     }
 }

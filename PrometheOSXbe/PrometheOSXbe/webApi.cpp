@@ -195,21 +195,17 @@ bool webApi::isDriveRootPath(const char* path) {
         return true;
     }
 
-    if (_strnicmp(path, "SDCARD:", 7) == 0) {
-        for (size_t i = 7; path[i] != '\0'; i++) {
-            if (path[i] != '\\') {
-                return false;
-            }
+    // Nothing but separators and dots after the drive letter
+    const char* rest = strchr(path, ':');
+    if (rest == NULL) {
+        return false;
+    }
+    for (rest++; *rest != '\0'; rest++) {
+        if (*rest != '\\' && *rest != '/' && *rest != '.') {
+            return false;
         }
-        return true;
     }
-
-    size_t length = strlen(path);
-    if (length > 0 && path[length - 1] == ':') {
-        return true;
-    }
-
-    return false;
+    return true;
 }
 
 bool webApi::isAllowedPath(const char* path) {
