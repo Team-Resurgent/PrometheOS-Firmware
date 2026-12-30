@@ -548,7 +548,7 @@ pointerVector<utils::textContainer*>* drawing::wordWrapString(bitmapFont* font, 
                 }
                 if (index + 1 < end_index && message[index + 1] == '\n') {
                     ++index;
-                    utils::textContainer* line = new utils::textContainer(strdup(""), 0, font->lineHeight);
+                    utils::textContainer* line = new utils::textContainer("", 0, font->lineHeight);
                     result->add(line);
                 }
             }

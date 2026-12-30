@@ -17,7 +17,7 @@ enum listItemType {
 class listItem {
   public:
     listItem(int id, const char* name);
-    ~listItem();
+    virtual ~listItem();
     virtual listItemType getType() = 0;
     int getId();
     const char* getName();

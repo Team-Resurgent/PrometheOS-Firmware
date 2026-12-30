@@ -518,8 +518,10 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
             struct json_string_s* stringValue = json_value_as_string(element->value);
             const char* value = stringValue != NULL ? stringValue->string : "";
             if (stringUtility::equals(element->name->string, "source", true)) {
+                free(source);
                 source = strdup(value);
             } else if (stringUtility::equals(element->name->string, "dest", true)) {
+                free(dest);
                 dest = strdup(value);
             }
             element = element->next;
