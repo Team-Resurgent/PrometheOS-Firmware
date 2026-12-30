@@ -11,6 +11,7 @@ enum modchipType {
     modchipTypeXchanger,
     modchipTypeDummy,
     modchipTypeXenium4mb,
+    modchipTypeXenium8mb,
 };
 
 enum bankType {

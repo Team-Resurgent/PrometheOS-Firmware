@@ -379,7 +379,7 @@ void modchipDummy::loadSettings(settingsState& settings) {
     uint32_t memOffset = getBankMemOffset(DUMMY_SETTINGS_BANK);
 
     memcpy(&settings, mFlashData + memOffset + DUMMY_SETTINGS_OFFSET, sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), sizeof(settings) - sizeof(uint32_t));
+    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
 
     if (checksum != settings.checksum) {
         settingsManager::initSettings();
@@ -390,8 +390,8 @@ void modchipDummy::loadSettings(settingsState& settings) {
 void modchipDummy::saveSettings(settingsState& settings) {
     uint32_t memOffset = getBankMemOffset(DUMMY_SETTINGS_BANK);
 
-    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), sizeof(settings) - sizeof(uint32_t));
-    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, sizeof(settings), sizeof(settings));
+    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
+    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, SETTINGS_BASE_SIZE, SETTINGS_BASE_SIZE);
 
     sectorErase(memOffset + DUMMY_SETTINGS_OFFSET);
 

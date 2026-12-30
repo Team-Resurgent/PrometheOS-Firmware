@@ -115,7 +115,7 @@ uint32_t settingsManager::getFreeSlots() {
     uint32_t slotCount = context::getModchip()->getSlotCount();
     uint32_t freeSlots = slotCount;
     for (uint32_t i = 0; i < slotCount; i++) {
-        freeSlots = freeSlots - mSettingsCurrent.banks[i].slots;
+        freeSlots = freeSlots - slotEntry(mSettingsCurrent, i).slots;
     }
     return freeSlots;
 }
@@ -126,7 +126,7 @@ char* settingsManager::getFreeSlotsJson() {
 }
 
 bankInfo settingsManager::getBankInfo(uint8_t id) {
-    return mSettingsCurrent.banks[id];
+    return slotEntry(mSettingsCurrent, id);
 }
 
 pointerVector<bankDetails*>* settingsManager::getBankInfos(bool includeOthers) {
@@ -134,16 +134,16 @@ pointerVector<bankDetails*>* settingsManager::getBankInfos(bool includeOthers) {
 
     uint32_t totalSlots = context::getModchip()->getSlotCount();
     for (uint32_t i = 0; i < totalSlots; i++) {
-        if (mSettingsCurrent.banks[i].slots == 0) {
+        if (slotEntry(mSettingsCurrent, i).slots == 0) {
             continue;
         }
 
         bankDetails* bank = new bankDetails();
         bank->id = (uint8_t)i;
-        bank->ledColor = mSettingsCurrent.banks[i].ledColor;
-        bank->slots = mSettingsCurrent.banks[i].slots;
-        bank->name = strdup(&mSettingsCurrent.banks[i].name[0]);
-        bank->autoBoot = mSettingsCurrent.banks[i].autoBoot == 1;
+        bank->ledColor = slotEntry(mSettingsCurrent, i).ledColor;
+        bank->slots = slotEntry(mSettingsCurrent, i).slots;
+        bank->name = strdup(&slotEntry(mSettingsCurrent, i).name[0]);
+        bank->autoBoot = slotEntry(mSettingsCurrent, i).autoBoot == 1;
         bank->category = bankCategoryFlash;
         bankInfos->add(bank);
     }
@@ -211,9 +211,9 @@ char* settingsManager::getBankInfosJson() {
 void settingsManager::toggleAutoBootBank(uint8_t id, bool isOther) {
     for (int i = 0; i < MAX_SLOTS; i++) {
         if (i == id && isOther == false) {
-            mSettingsShadow.banks[i].autoBoot = !mSettingsShadow.banks[i].autoBoot;
+            slotEntry(mSettingsShadow, i).autoBoot = !slotEntry(mSettingsShadow, i).autoBoot;
         } else {
-            mSettingsShadow.banks[i].autoBoot = false;
+            slotEntry(mSettingsShadow, i).autoBoot = false;
         }
     }
     if (isOther) {
@@ -226,7 +226,7 @@ void settingsManager::toggleAutoBootBank(uint8_t id, bool isOther) {
 
 bool settingsManager::hasAutoBootBank() {
     for (int i = 0; i < MAX_SLOTS; i++) {
-        if (mSettingsCurrent.banks[i].slots > 0 && mSettingsCurrent.banks[i].autoBoot) {
+        if (slotEntry(mSettingsCurrent, i).slots > 0 && slotEntry(mSettingsCurrent, i).autoBoot) {
             return true;
         }
     }
@@ -241,7 +241,7 @@ void settingsManager::deleteBank(uint8_t id) {
     if (id >= MAX_SLOTS) {
         return;
     }
-    memset(&mSettingsShadow.banks[id], 0, sizeof(bankInfo));
+    memset(&slotEntry(mSettingsShadow, id), 0, sizeof(bankInfo));
     saveSettings();
 }
 
@@ -254,7 +254,7 @@ namespace {
 void buildSlotMap(uint8_t slotCount, uint8_t* slotMap) {
     memset(slotMap, 0, MAX_SLOTS);
     for (uint8_t bank = 0; bank < slotCount; bank++) {
-        uint8_t slots = mSettingsCurrent.banks[bank].slots;
+        uint8_t slots = slotEntry(mSettingsCurrent, bank).slots;
         for (uint8_t i = 0; i < slots && (uint8_t)(bank + i) < slotCount; i++) {
             slotMap[bank + i] = 1;
         }
@@ -309,8 +309,8 @@ void moveBank(uint8_t sourceId, uint8_t destId, uint8_t slots) {
     }
     delete (bankData);
 
-    memcpy(&mSettingsShadow.banks[destId], &mSettingsShadow.banks[sourceId], sizeof(bankInfo));
-    memset(&mSettingsShadow.banks[sourceId], 0, sizeof(bankInfo));
+    memcpy(&slotEntry(mSettingsShadow, destId), &slotEntry(mSettingsShadow, sourceId), sizeof(bankInfo));
+    memset(&slotEntry(mSettingsShadow, sourceId), 0, sizeof(bankInfo));
     settingsManager::saveSettings();
 
     utils::debugPrint("Moved bank %i to %i (%i slots)\n", sourceId, destId, slots);
@@ -360,7 +360,7 @@ void settingsManager::optimizeBanks(uint8_t slotsNeeded) {
             uint8_t bank = slotCount;
             while (bank > 0) {
                 bank--;
-                if (mSettingsCurrent.banks[bank].slots != slots) {
+                if (slotEntry(mSettingsCurrent, bank).slots != slots) {
                     continue;
                 }
 
@@ -394,7 +394,7 @@ bool settingsManager::tryGetLastUsedBank(uint8_t slotsNeeded, uint8_t& bankId) {
 
     uint8_t bank = 0;
     while (bank < context::getModchip()->getSlotCount()) {
-        uint8_t slotsUsed = mSettingsCurrent.banks[bank].slots;
+        uint8_t slotsUsed = slotEntry(mSettingsCurrent, bank).slots;
         if (slotsUsed == slotsNeeded) {
             found = true;
             lastBank = bank;
@@ -433,7 +433,7 @@ bool settingsManager::tryGetFreeBank(uint8_t slotsNeeded, uint8_t& bankId) {
         uint32_t slotsToSkip = slotsNeeded;
         bool spaceFound = true;
         for (uint32_t i = 0; i < slotsNeeded; i++) {
-            uint8_t slotsUsed = mSettingsCurrent.banks[bank + i].slots;
+            uint8_t slotsUsed = slotEntry(mSettingsCurrent, bank + i).slots;
             if (slotsUsed == 0) {
                 continue;
             }
@@ -506,11 +506,11 @@ void settingsManager::writeBank(
     uint8_t slotsNeeded = (uint8_t)(dataContainer->size >> 18);
     uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slotsNeeded);
     context::getModchip()->writeBank(bank, dataContainer, false);
-    mSettingsShadow.banks[bankId].ledColor = ledColor;
-    mSettingsShadow.banks[bankId].slots = slotsNeeded;
-    mSettingsShadow.banks[bankId].imageSlots = (imageSlots > 0 && imageSlots < slotsNeeded) ? imageSlots : 0;
+    slotEntry(mSettingsShadow, bankId).ledColor = ledColor;
+    slotEntry(mSettingsShadow, bankId).slots = slotsNeeded;
+    slotEntry(mSettingsShadow, bankId).imageSlots = (imageSlots > 0 && imageSlots < slotsNeeded) ? imageSlots : 0;
     char* nameCopy = strdup(name);
-    stringUtility::copyString((char*)&mSettingsShadow.banks[bankId].name[0], nameCopy, 40);
+    stringUtility::copyString((char*)&slotEntry(mSettingsShadow, bankId).name[0], nameCopy, 40);
     free(nameCopy);
     saveSettings();
 }
@@ -532,11 +532,11 @@ utils::dataContainer* settingsManager::readBank(uint8_t bankId) {
     if (bankId >= MAX_SLOTS) {
         return NULL;
     }
-    uint8_t slots = mSettingsCurrent.banks[bankId].slots;
+    uint8_t slots = slotEntry(mSettingsCurrent, bankId).slots;
     uint8_t bank = context::getModchip()->getBankFromIdAndSlots(bankId, slots);
     utils::dataContainer* result = context::getModchip()->readBank(bank, false);
     // A mirrored bank is the same image repeated, so hand back just the original.
-    uint8_t imageSlots = mSettingsCurrent.banks[bankId].imageSlots;
+    uint8_t imageSlots = slotEntry(mSettingsCurrent, bankId).imageSlots;
     if (result != NULL && imageSlots > 0 && imageSlots < slots) {
         result->size = (uint32_t)imageSlots << 18;
     }
@@ -592,9 +592,9 @@ void settingsManager::launchSdCard(bool safeMode) {
 }
 
 void settingsManager::editBank(uint8_t bankId, const char* name, uint8_t ledColor) {
-    mSettingsShadow.banks[bankId].ledColor = ledColor;
+    slotEntry(mSettingsShadow, bankId).ledColor = ledColor;
     char* nameCopy = strdup(name);
-    stringUtility::copyString((char*)&mSettingsShadow.banks[bankId].name[0], nameCopy, 40);
+    stringUtility::copyString((char*)&slotEntry(mSettingsShadow, bankId).name[0], nameCopy, 40);
     free(nameCopy);
 
     saveSettings();

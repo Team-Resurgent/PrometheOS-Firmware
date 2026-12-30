@@ -75,6 +75,8 @@ uint64_t WINAPI flashBackup::process(void* param) {
         filePath = fileSystem::combinePath("HDD0-E:\\PrometheOS\\Backup", "PrometheOS-Xenium.bin");
     } else if (context::getModchipType() == modchipTypeXenium4mb) {
         filePath = fileSystem::combinePath("HDD0-E:\\PrometheOS\\Backup", "PrometheOS-Xenium4mb.bin");
+    } else if (context::getModchipType() == modchipTypeXenium8mb) {
+        filePath = fileSystem::combinePath("HDD0-E:\\PrometheOS\\Backup", "PrometheOS-Xenium8mb.bin");
     } else if (context::getModchipType() == modchipTypeXecuter) {
         filePath = fileSystem::combinePath("HDD0-E:\\PrometheOS\\Backup", "PrometheOS-Xecuter.bin");
     } else if (context::getModchipType() == modchipTypeAladdin1mb) {
