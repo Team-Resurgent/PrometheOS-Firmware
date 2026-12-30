@@ -80,7 +80,11 @@ void settingsManager::loadSettings() {
 #ifndef TOOLS
     context::getModchip()->loadSettings(mSettingsCurrent);
     memcpy(&mSettingsShadow, &mSettingsCurrent, sizeof(mSettingsCurrent));
-    if (versioning::compareVersion(mSettingsShadow.version, getVersion()) != 0) {
+    semver layoutVersion = { 1, 6, 0, 0 }; // Last change to settingsState
+    if (versioning::compareVersion(mSettingsShadow.version, layoutVersion) < 0) {
+        initSettings();
+        saveSettings();
+    } else if (versioning::compareVersion(mSettingsShadow.version, getVersion()) != 0) {
         mSettingsShadow.version = getVersion();
         saveSettings();
     }
