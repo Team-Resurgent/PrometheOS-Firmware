@@ -17,8 +17,7 @@
 #include "restoreEepromFlowScene.h"
 #include "rtcScene.h"
 #include "menuScene.h"
-#include "skinSelectionScene.h"
-#include "soundPackSelectionScene.h"
+#include "themeSelectionScene.h"
 #include "snakeScene.h"
 #include "invadersScene.h"
 #include "launchScene.h"
@@ -248,10 +247,10 @@ void sceneManager::pushScene(sceneItemEnum sceneItem) {
             new sceneContainer(sceneItem, new menuScene("Select PrometheOS option...", "", sceneItems), "PrometheOS");
         addScene(container);
     } else if (sceneItem == sceneItemSkinSelectionScene) {
-        sceneContainer* container = new sceneContainer(sceneItem, new skinSelectionScene(), "Skins");
+        sceneContainer* container = new sceneContainer(sceneItem, new themeSelectionScene(themeSelectionScene::KindSkin), "Skins");
         addScene(container);
     } else if (sceneItem == sceneItemSoundPackSelectionScene) {
-        sceneContainer* container = new sceneContainer(sceneItem, new soundPackSelectionScene(), "Sound Packs");
+        sceneContainer* container = new sceneContainer(sceneItem, new themeSelectionScene(themeSelectionScene::KindSoundPack), "Sound Packs");
         addScene(container);
     } else if (sceneItem == sceneItemSnakeScene) {
         sceneContainer* container = new sceneContainer(sceneItem, new snakeScene(), "Snake");
