@@ -373,3 +373,14 @@ void filePickerScene::render() {
 char* filePickerScene::getFilePath() {
     return strdup(mFilePath);
 }
+
+void filePickerScene::handleClosing(
+    sceneResult result, scene* picker, char** filePath, uint32_t* currentSceneId, uint32_t cancelSceneId) {
+    if (result == sceneResultCancelled) {
+        *currentSceneId = cancelSceneId;
+        return;
+    }
+    free(*filePath);
+    *filePath = ((filePickerScene*)picker)->getFilePath();
+    *currentSceneId = 1;
+}

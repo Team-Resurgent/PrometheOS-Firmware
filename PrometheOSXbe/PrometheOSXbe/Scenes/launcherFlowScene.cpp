@@ -15,14 +15,7 @@
 
 void launcherFlowScene::onFilePickerClosingCallback(sceneResult result, void* context, scene* scene) {
     launcherFlowScene* self = (launcherFlowScene*)context;
-    if (result == sceneResultCancelled) {
-        self->mCurrentSceneId = 2;
-        return;
-    }
-    filePickerScene* closingScene = (filePickerScene*)scene;
-    free(self->mFilePath);
-    self->mFilePath = closingScene->getFilePath();
-    self->mCurrentSceneId = 1;
+    filePickerScene::handleClosing(result, scene, &self->mFilePath, &self->mCurrentSceneId, 2);
 }
 
 launcherFlowScene::launcherFlowScene() {

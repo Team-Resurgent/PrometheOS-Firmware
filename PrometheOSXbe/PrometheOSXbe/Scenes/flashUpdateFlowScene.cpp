@@ -15,14 +15,7 @@
 
 void flashUpdateFlowScene::onFilePickerClosingCallback(sceneResult result, void* context, scene* scene) {
     flashUpdateFlowScene* self = (flashUpdateFlowScene*)context;
-    if (result == sceneResultCancelled) {
-        self->mCurrentSceneId = 2;
-        return;
-    }
-    filePickerScene* closingScene = (filePickerScene*)scene;
-    free(self->mFilePath);
-    self->mFilePath = closingScene->getFilePath();
-    self->mCurrentSceneId = 1;
+    filePickerScene::handleClosing(result, scene, &self->mFilePath, &self->mCurrentSceneId, 2);
 }
 
 void flashUpdateFlowScene::onRFlashUpdateClosingCallback(sceneResult result, void* context, scene* scene) {
