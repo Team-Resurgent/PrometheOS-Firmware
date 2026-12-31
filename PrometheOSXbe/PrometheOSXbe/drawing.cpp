@@ -8,7 +8,6 @@
 #include "pointerMap.h"
 #include "xmvPlayer.h"
 #include "vertexContainer.h"
-#include "crc32.h"
 
 #include <xgraphics.h>
 
@@ -27,9 +26,6 @@
 #define STBI_ASSERT(x)
 #include "stb_image.h"
 
-#define STBIW_crc32 crc32::calculate
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
 
 namespace {
 ssfn_t* mFontContext = NULL;
@@ -687,80 +683,6 @@ void drawing::drawBitmapStringAligned(
 
 namespace {
 
-static uint8_t* captureBackBufferRgba(uint32_t* outWidth, uint32_t* outHeight) {
-    uint8_t* linear = NULL;
-
-    IDirect3DSurface8* backBuffer = NULL;
-    context::getD3dDevice()->GetBackBuffer(-1, D3DBACKBUFFER_TYPE_MONO, &backBuffer);
-    D3DSURFACE_DESC desc;
-    backBuffer->GetDesc(&desc);
-
-    IDirect3DSurface8* linearSurface = NULL;
-    IDirect3DSurface8* surface = backBuffer;
-    if (desc.Width != 1920 || desc.Height != 1080) {
-        if (context::getD3dDevice()->CreateImageSurface(desc.Width, desc.Height, D3DFMT_LIN_X8R8G8B8, &linearSurface) >= 0) {
-            context::getD3dDevice()->CopyRects(backBuffer, NULL, 0, linearSurface, NULL);
-            surface = linearSurface;
-        }
-    }
-
-    D3DLOCKED_RECT lockedRect;
-    if (surface->LockRect(&lockedRect, NULL, D3DLOCK_READONLY) >= 0) {
-        const uint32_t w = desc.Width;
-        const uint32_t h = desc.Height;
-        linear = (uint8_t*)malloc(w * h * 4);
-        if (linear != NULL) {
-            for (uint32_t y = 0; y < h; ++y) {
-                uint8_t* srcRow = (uint8_t*)lockedRect.pBits + y * lockedRect.Pitch;
-                uint8_t* dstRow = linear + y * w * 4;
-                for (uint32_t x = 0; x < w; ++x) {
-                    uint8_t* src = srcRow + x * 4;
-                    uint8_t* dst = dstRow + x * 4;
-                    dst[0] = src[2];
-                    dst[1] = src[1];
-                    dst[2] = src[0];
-                    dst[3] = 255;
-                }
-            }
-        }
-        *outWidth = w;
-        *outHeight = h;
-        surface->UnlockRect();
-    }
-
-    backBuffer->Release();
-    if (linearSurface != NULL) {
-        linearSurface->Release();
-    }
-
-    return linear;
-}
-
-} // namespace
-
-utils::dataContainer* drawing::takeScreenshot() {
-    uint32_t width = 0;
-    uint32_t height = 0;
-    uint8_t* linear = captureBackBufferRgba(&width, &height);
-    if (linear == NULL) {
-        return NULL;
-    }
-
-    int fileSize = 0;
-    char* pngData = (char*)stbi_write_png_to_mem(linear, width * 4, width, height, 4, &fileSize);
-    free(linear);
-
-    if (pngData == NULL) {
-        return NULL;
-    }
-
-    utils::dataContainer* result = new utils::dataContainer(pngData, fileSize, fileSize);
-    free(pngData);
-    return result;
-}
-
-namespace {
-
 static uint16_t* sRvPrev = NULL;
 static uint32_t sRvPrevW = 0;
 static uint32_t sRvPrevH = 0;
@@ -787,7 +709,7 @@ static void rvPut32(uint8_t* p, uint32_t v) {
 //   0x4000|n, v   v repeated n times
 //   n, v...       n values
 utils::dataContainer* drawing::takeRemoteViewFrame(uint32_t base, uint32_t detail) {
-    if (detail < 1 || detail > 4) {
+    if (detail > 4) {
         detail = 2;
     }
 
@@ -810,7 +732,8 @@ utils::dataContainer* drawing::takeRemoteViewFrame(uint32_t base, uint32_t detai
 
     const uint32_t srcW = desc.Width;
     const uint32_t srcH = desc.Height;
-    const uint32_t step = ((srcW + 719) / 720) * detail;
+    // Detail 0 is native size, for screenshots
+    const uint32_t step = detail == 0 ? 1 : ((srcW + 719) / 720) * detail;
     const uint32_t w = srcW / step;
     const uint32_t h = srcH / step;
     const uint32_t n = w * h;
@@ -824,6 +747,15 @@ utils::dataContainer* drawing::takeRemoteViewFrame(uint32_t base, uint32_t detai
         for (uint32_t y = 0; y < h; ++y) {
             const uint8_t* row0 = (const uint8_t*)lockedRect.pBits + (y * step) * lockedRect.Pitch;
             const uint8_t* row1 = (const uint8_t*)lockedRect.pBits + (y * step + off) * lockedRect.Pitch;
+            if (step == 1) {
+                // Surface reads are slow, so read each pixel once
+                const uint32_t* src = (const uint32_t*)row0;
+                for (uint32_t x = 0; x < w; ++x) {
+                    const uint32_t p = src[x];
+                    *out++ = (uint16_t)(((p >> 8) & 0xF800) | ((p >> 5) & 0x07E0) | ((p >> 3) & 0x001F));
+                }
+                continue;
+            }
             for (uint32_t x = 0; x < w; ++x) {
                 const uint32_t sx = x * step;
                 const uint32_t p0 = *(const uint32_t*)(row0 + sx * 4);

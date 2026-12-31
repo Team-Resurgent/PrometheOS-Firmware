@@ -31,36 +31,10 @@ async function refreshStatus() {
     }
 }
 
-async function waitForScreenshotReady() {
-    while (true) {
-        const response = await Promethe.api("screenshotready.json");
-        if (!response.ok) {
-            throw new Error("Failed to check screenshot status.");
-        }
-        const data = await response.json();
-        if (data.ready) {
-            return;
-        }
-        await new Promise(function (resolve) {
-            window.setTimeout(resolve, 100);
-        });
-    }
-}
-
 async function takeScreenshot() {
     try {
         Promethe.toast("Capturing screenshot...");
-        await Promethe.api("takescreenshot");
-        await waitForScreenshotReady();
-        const response = await Promethe.api("downloadscreenshot");
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = "screenshot.png";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
+        await Promethe.saveScreenshot();
         Promethe.toast("Screenshot saved.", "success");
     } catch (error) {
         Promethe.toast("Screenshot failed.", "error");

@@ -310,18 +310,6 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
         cerbiosIniHelper::buildConfig(&config, temp);
         body = new utils::dataContainer(temp, strlen(temp), strlen(temp));
         free(temp);
-    } else if (stringUtility::equals(path, "\\api\\takescreenshot", true)) {
-        context::requestScreenshot();
-        return httpServer::generateResponse(200, "OK");
-    } else if (stringUtility::equals(path, "\\api\\screenshotready.json", true)) {
-        char* json = stringUtility::formatString("{\"ready\":%s}", context::isScreenshotReady() ? "true" : "false");
-        body = new utils::dataContainer(json, strlen(json), strlen(json));
-        free(json);
-    } else if (stringUtility::equals(path, "\\api\\downloadscreenshot", true)) {
-        if (context::isScreenshotReady() == false) {
-            return httpServer::generateResponse(404, "Screenshot not ready.");
-        }
-        body = context::getScreenshot();
     } else if (stringUtility::equals(path, "\\api\\remoteview.bin", true)) {
         uint32_t base = 0;
         uint32_t detail = 2;
@@ -336,8 +324,9 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
             }
         }
         context::requestRemoteView(base, detail);
+        // A native size frame takes seconds
         const DWORD start = GetTickCount();
-        while (context::isRemoteViewReady() == false && GetTickCount() - start < 2000) {
+        while (context::isRemoteViewReady() == false && GetTickCount() - start < 10000) {
             Sleep(2);
         }
         if (context::isRemoteViewReady() == false) {
@@ -1130,7 +1119,6 @@ void __cdecl main() {
         sceneManager::getScene()->update();
         sceneManager::getScene()->render();
 
-        context::processPendingScreenshot();
         context::processPendingRemoteView();
 
         context::getD3dDevice()->EndScene();

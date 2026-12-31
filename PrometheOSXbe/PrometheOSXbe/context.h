@@ -98,13 +98,6 @@ class context {
     static char* getSecondaryModel();
     static void setSecondarySerial(const char* serial);
     static char* getSecondarySerial();
-    static void setTakeScreenshot(bool takeScreenshot);
-    static bool getTakeScreenshot();
-    static void setScreenshot(utils::dataContainer* screenshot);
-    static utils::dataContainer* getScreenshot();
-    static void requestScreenshot();
-    static void processPendingScreenshot();
-    static bool isScreenshotReady();
     static void requestRemoteView(uint32_t base, uint32_t detail);
     static void processPendingRemoteView();
     static bool isRemoteViewReady();

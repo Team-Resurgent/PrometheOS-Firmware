@@ -18,51 +18,13 @@ function setScreenshotStatus(message) {
 let remoteSeq = 0;
 let remoteFrame = null;
 let remoteImage = null;
-
-function decodeRemoteFrame(buffer) {
-    const header = new DataView(buffer);
-    if (buffer.byteLength < 16 || header.getUint8(0) !== 82 || header.getUint8(1) !== 86) {
-        throw new Error("Bad remote view frame.");
-    }
-
-    const isKey = (header.getUint8(2) & 1) !== 0;
-    const width = header.getUint16(12, true);
-    const height = header.getUint16(14, true);
-    const count = width * height;
-
-    if (isKey) {
-        remoteFrame = new Uint16Array(count);
-    } else if (remoteFrame == null || remoteFrame.length !== count) {
-        throw new Error("Missing previous frame.");
-    }
-
-    const tokens = new Uint16Array(buffer, 16, (buffer.byteLength - 16) >> 1);
-    let t = 0;
-    let o = 0;
-    while (t < tokens.length && o < count) {
-        const token = tokens[t++];
-        if (token & 0x8000) {
-            o += token & 0x7fff;
-        } else if (token & 0x4000) {
-            const run = token & 0x3fff;
-            const value = tokens[t++];
-            for (let i = 0; i < run; i++) {
-                remoteFrame[o++] ^= value;
-            }
-        } else {
-            for (let i = 0; i < token; i++) {
-                remoteFrame[o++] ^= tokens[t++];
-            }
-        }
-    }
-
-    return { width: width, height: height, seq: header.getUint32(4, true) };
-}
+let screenshotBusy = false;
 
 function showRemoteFrame(buffer) {
     const view = document.getElementById("screenshotView");
     const status = document.getElementById("screenshotStatus");
-    const frame = decodeRemoteFrame(buffer);
+    const frame = Promethe.decodeFrame(buffer, remoteFrame);
+    remoteFrame = frame.pixels;
 
     let canvas = document.getElementById("screenshotImage");
     if (canvas == null) {
@@ -83,14 +45,7 @@ function showRemoteFrame(buffer) {
         remoteImage = context.createImageData(frame.width, frame.height);
     }
 
-    const pixels = new Uint32Array(remoteImage.data.buffer);
-    for (let i = 0; i < remoteFrame.length; i++) {
-        const value = remoteFrame[i];
-        const r = (value >> 11) & 31;
-        const g = (value >> 5) & 63;
-        const b = value & 31;
-        pixels[i] = 0xff000000 | (((b << 3) | (b >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((r << 3) | (r >> 2));
-    }
+    Promethe.paintFrame(remoteFrame, remoteImage);
     context.putImageData(remoteImage, 0, 0);
     remoteSeq = frame.seq;
 }
@@ -361,7 +316,7 @@ window.onload = function () {
 
 async function refreshRemoteView() {
     const view = document.getElementById("screenshotView");
-    if (view == null || isRefreshBusy()) {
+    if (view == null || isRefreshBusy() || screenshotBusy) {
         return;
     }
 
@@ -391,22 +346,6 @@ function screenshot() {
     refreshRemoteView();
 }
 
-async function waitForScreenshotReady() {
-    while (true) {
-        const response = await Promethe.api("screenshotready.json");
-        if (!response.ok) {
-            throw new Error("Failed to check screenshot status.");
-        }
-        const data = await response.json();
-        if (data.ready) {
-            return;
-        }
-        await new Promise(function (resolve) {
-            window.setTimeout(resolve, 100);
-        });
-    }
-}
-
 function setScreenshotButtonBusy(isBusy) {
     const screenshotButton = document.getElementById("screenshotButton");
     if (screenshotButton != null) {
@@ -427,25 +366,19 @@ async function takeScreenshot() {
     try {
         setScreenshotButtonBusy(true);
         Promethe.toast("Capturing screenshot...");
-        await Promethe.api("takescreenshot");
-        await waitForScreenshotReady();
-        const response = await Promethe.api("downloadscreenshot");
-        if (!response.ok) {
-            throw new Error("Failed to download screenshot.");
+        screenshotBusy = true;
+        while (isRefreshBusy()) {
+            await new Promise(function (resolve) {
+                window.setTimeout(resolve, 20);
+            });
         }
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = "screenshot.png";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        window.URL.revokeObjectURL(url);
+        await Promethe.saveScreenshot();
         Promethe.toast("Screenshot saved.", "success");
     } catch (error) {
         Promethe.toast("Screenshot failed.", "error");
     } finally {
+        remoteSeq = 0;
+        screenshotBusy = false;
         setScreenshotButtonBusy(false);
     }
 }
