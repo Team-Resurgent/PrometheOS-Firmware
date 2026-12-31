@@ -483,18 +483,6 @@ bankType modchipXenium::getFlashBankType(bool recovery, uint8_t bank) {
     return recovery ? bankTypeUser : banks[bank];
 }
 
-utils::dataContainer* modchipXenium::readFlash(bool recovery) {
-    utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
-}
-
 namespace {
 
 void readXeniumFlashIds(volatile uint8_t* lpcMemMap, uint8_t& manuf, uint8_t& devid) {
@@ -611,162 +599,20 @@ void modchipXenium::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipXenium::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantSPI2PARXenium);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipXenium::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    supportInfo info;
-    info.supportsLed = true;
-    info.supportsLcd = true;
+const displayVariant kLcdModels1[] = {displayVariantSPI2PARXenium};
+const displayVariant kLcdModels2[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"SPI2PAR", 1, kLcdModels1},
+    {"SMBUS", 2, kLcdModels2},
+};
+const lcdConfig kLcdConfig = {true, true, false, 3, kLcdModes};
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
+} // namespace
 
-    info.supportsRecovery = false;
-    return info;
-}
-
-uint8_t modchipXenium::getLcdModeCount() {
-    return 3;
-}
-
-char* modchipXenium::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("SPI2PAR");
-    }
-    if (lcdMode == 2) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipXenium::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 1;
-    }
-    if (lcdMode == 2) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipXenium::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipXenium::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipXenium::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipXenium::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
-    LeaveCriticalSection(&mMutex);
+const lcdConfig& modchipXenium::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private

@@ -22,6 +22,7 @@
         "math.cpp",
         "meshUtility.cpp",
         "modchip.cpp",
+        "modchipCommon.cpp",
         "modchipAladdin1mb.cpp",
         "modchipAladdin2mb.cpp",
         "modchipDummy.cpp",

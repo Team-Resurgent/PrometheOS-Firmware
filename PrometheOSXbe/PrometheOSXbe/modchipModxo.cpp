@@ -401,20 +401,6 @@ bankType modchipModxo::getFlashBankType(bool recovery, uint8_t bank) {
     return recovery ? bankTypeUser : (bank == 0 ? bankTypeSystem : bankTypeUser);
 }
 
-utils::dataContainer* modchipModxo::readFlash(bool recovery) {
-    uint32_t flashsize = getFlashSize(recovery);
-    utils::dataContainer* result = new utils::dataContainer(flashsize);
-    uint8_t banks = getFlashBankCount(recovery);
-    for (uint8_t i = 0; i < banks; i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
-}
-
 #define IO_LONG_REG_PORT 0x2888
 #define IO_CMD_PORT 0x288C
 
@@ -560,172 +546,24 @@ void modchipModxo::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipModxo::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780Modxo);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXModxo);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantSPI2PARModxo);
-        }
-	}
-	if (lcdMode == 3) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantPythiaModxo);
-        }
-    }
-    if (lcdMode == 4) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipModxo::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    supportInfo info;
-    info.supportsLed = true;
-    info.supportsLcd = true;
+const displayVariant kLcdModels1[] = {displayVariantHD44780Modxo, displayVariantLCDXXXXModxo};
+const displayVariant kLcdModels2[] = {displayVariantSPI2PARModxo};
+const displayVariant kLcdModels3[] = {displayVariantPythiaModxo};
+const displayVariant kLcdModels4[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"Legacy I2C", 2, kLcdModels1},
+    {"Legacy SPI2PAR", 1, kLcdModels2},
+    {"Expansion", 1, kLcdModels3},
+    {"SMBUS", 2, kLcdModels4},
+};
+const lcdConfig kLcdConfig = {true, true, false, 5, kLcdModes};
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
+} // namespace
 
-    info.supportsRecovery = false;
-    return info;
-}
-
-uint8_t modchipModxo::getLcdModeCount() {
-    return 5;
-}
-
-char* modchipModxo::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("Legacy I2C");
-    } else if (lcdMode == 2) {
-        return strdup("Legacy SPI2PAR");
-	} else if (lcdMode == 3) {
-        return strdup("Expansion");
-    } else if (lcdMode == 4) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipModxo::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 2;
-    } else if (lcdMode == 2) {
-        return 1;
-    } else if (lcdMode == 3) {
-        return 1;
-    } else if (lcdMode == 4) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipModxo::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipModxo::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipModxo::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipModxo::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-}
-
-void modchipModxo::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-}
-
-void modchipModxo::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-}
-
-void modchipModxo::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-}
-
-void modchipModxo::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
+const lcdConfig& modchipModxo::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private

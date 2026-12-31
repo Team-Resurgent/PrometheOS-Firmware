@@ -206,43 +206,6 @@ uint8_t modchipXchanger::getFlashBank(bool recovery, uint8_t bank) {
     return recovery ? 0 : banks[bank];
 }
 
-bankType modchipXchanger::getFlashBankType(bool recovery, uint8_t bank) {
-    const bankType banks[] = {
-        bankTypeUser,
-        bankTypeSystem,
-        bankTypeSystem,
-    };
-    return recovery ? bankTypeUser : banks[bank];
-}
-
-utils::dataContainer* modchipXchanger::readFlash(bool recovery) {
-    utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
-}
-
-uint8_t modchipXchanger::getFlashManufacturerId() {
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-    uint8_t manuf = 0;
-    uint8_t devid = 0;
-    utils::readAmdFlashIds(lpcMemMap, manuf, devid);
-    return manuf;
-}
-
-uint8_t modchipXchanger::getFlashDeviceId() {
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-    uint8_t manuf = 0;
-    uint8_t devid = 0;
-    utils::readAmdFlashIds(lpcMemMap, manuf, devid);
-    return devid;
-}
-
 uint8_t modchipXchanger::getRecoveryFlashManufacturerId() {
     return 0;
 }
@@ -323,58 +286,14 @@ void modchipXchanger::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipXchanger::getDisplayDriver(bool current) {
-    return NULL;
-}
+namespace {
 
-supportInfo modchipXchanger::getSupportInfo(bool current) {
-    supportInfo info;
-    info.supportsLed = false;
-    info.supportsLcd = false;
-    info.supportsLcdInfo = false;
-    info.supportsLcdBacklight = false;
-    info.supportsLcdContrast = false;
-    info.supportsRecovery = false;
-    return info;
-}
+const lcdConfig kLcdConfig = {false, false, false, 0, NULL};
 
-uint8_t modchipXchanger::getLcdModeCount() {
-    return 0;
-}
+} // namespace
 
-char* modchipXchanger::getLcdModeString(uint8_t lcdMode) {
-    return strdup("");
-}
-
-uint8_t modchipXchanger::getLcdModelCount(bool current) {
-    return 0;
-}
-
-char* modchipXchanger::getLcdModelString(bool current, uint8_t lcdModel) {
-    return strdup("");
-}
-
-uint8_t modchipXchanger::getLcdAddressCount(bool current) {
-    return 0;
-}
-
-char* modchipXchanger::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    return strdup("");
-}
-
-void modchipXchanger::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-}
-
-void modchipXchanger::lcdInit() {
-}
-
-void modchipXchanger::lcdPrintMessage(const char* message) {
-}
-
-void modchipXchanger::lcdSetBacklight(uint8_t value) {
-}
-
-void modchipXchanger::lcdSetContrast(uint8_t value) {
+const lcdConfig& modchipXchanger::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private

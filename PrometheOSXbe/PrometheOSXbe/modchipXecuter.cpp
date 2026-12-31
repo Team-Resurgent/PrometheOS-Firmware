@@ -317,48 +317,6 @@ uint8_t modchipXecuter::getFlashBank(bool recovery, uint8_t bank) {
     return recovery ? XECUTER_BANK_BACKUP_256K : banks[bank];
 }
 
-bankType modchipXecuter::getFlashBankType(bool recovery, uint8_t bank) {
-    const bankType banks[] = {
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeSystem,
-        bankTypeSystem,
-        bankTypeSystem,
-        bankTypeSystem,
-    };
-    return recovery ? bankTypeUser : banks[bank];
-}
-
-utils::dataContainer* modchipXecuter::readFlash(bool recovery) {
-    utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
-}
-
-uint8_t modchipXecuter::getFlashManufacturerId() {
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-    uint8_t manuf = 0;
-    uint8_t devid = 0;
-    utils::readAmdFlashIds(lpcMemMap, manuf, devid);
-    return manuf;
-}
-
-uint8_t modchipXecuter::getFlashDeviceId() {
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-    uint8_t manuf = 0;
-    uint8_t devid = 0;
-    utils::readAmdFlashIds(lpcMemMap, manuf, devid);
-    return devid;
-}
-
 uint8_t modchipXecuter::getRecoveryFlashManufacturerId() {
     setBank(XECUTER_BANK_BACKUP_256K);
 
@@ -475,152 +433,20 @@ void modchipXecuter::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipXecuter::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780Xecuter);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipXecuter::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    supportInfo info;
-    info.supportsLed = false;
-    info.supportsLcd = true;
+const displayVariant kLcdModels1[] = {displayVariantHD44780Xecuter};
+const displayVariant kLcdModels2[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"Xecuter", 1, kLcdModels1},
+    {"SMBUS", 2, kLcdModels2},
+};
+const lcdConfig kLcdConfig = {false, true, true, 3, kLcdModes};
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
+} // namespace
 
-    info.supportsRecovery = true;
-    return info;
-}
-
-uint8_t modchipXecuter::getLcdModeCount() {
-    return 3;
-}
-
-char* modchipXecuter::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("Xecuter");
-    }
-    if (lcdMode == 2) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipXecuter::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 1;
-    }
-    if (lcdMode == 2) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipXecuter::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipXecuter::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipXecuter::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipXecuter::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-}
-
-void modchipXecuter::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-}
-
-void modchipXecuter::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-}
-
-void modchipXecuter::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-}
-
-void modchipXecuter::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
+const lcdConfig& modchipXecuter::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private

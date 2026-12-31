@@ -321,32 +321,6 @@ uint8_t modchipSmartxxOpx::getFlashBank(bool recovery, uint8_t bank) {
     return recovery ? 0 : banks[bank];
 }
 
-bankType modchipSmartxxOpx::getFlashBankType(bool recovery, uint8_t bank) {
-    const bankType banks[] = {
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeSystem,
-        bankTypeSystem,
-        bankTypeSystem,
-        bankTypeSystem,
-    };
-    return recovery ? bankTypeUser : banks[bank];
-}
-
-utils::dataContainer* modchipSmartxxOpx::readFlash(bool recovery) {
-    utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, true);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
-}
-
 namespace {
 
 void readSmartxxFlashIds(volatile uint8_t* lpcMemMap, uint32_t unlockCycleAddressMangled, uint8_t unlockCycleCommandMangled,
@@ -469,155 +443,20 @@ void modchipSmartxxOpx::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipSmartxxOpx::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780Smartxx);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantSPI2PARSmartxx);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipSmartxxOpx::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    supportInfo info;
-    info.supportsLed = true;
-    info.supportsLcd = true;
+const displayVariant kLcdModels1[] = {displayVariantHD44780Smartxx, displayVariantSPI2PARSmartxx};
+const displayVariant kLcdModels2[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"Smartxx", 2, kLcdModels1},
+    {"SMBUS", 2, kLcdModels2},
+};
+const lcdConfig kLcdConfig = {true, true, false, 3, kLcdModes};
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
+} // namespace
 
-    info.supportsRecovery = false;
-    return info;
-}
-
-uint8_t modchipSmartxxOpx::getLcdModeCount() {
-    return 3;
-}
-
-char* modchipSmartxxOpx::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("Smartxx");
-    }
-    if (lcdMode == 2) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipSmartxxOpx::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 2;
-    }
-    if (lcdMode == 2) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipSmartxxOpx::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipSmartxxOpx::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipSmartxxOpx::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipSmartxxOpx::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-}
-
-void modchipSmartxxOpx::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-}
-
-void modchipSmartxxOpx::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-}
-
-void modchipSmartxxOpx::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-}
-
-void modchipSmartxxOpx::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
+const lcdConfig& modchipSmartxxOpx::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private

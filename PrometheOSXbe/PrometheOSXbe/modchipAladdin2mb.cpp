@@ -290,48 +290,6 @@ uint8_t modchipAladdin2mb::getFlashBank(bool recovery, uint8_t bank) {
     return recovery ? 0 : banks[bank];
 }
 
-bankType modchipAladdin2mb::getFlashBankType(bool recovery, uint8_t bank) {
-    const bankType banks[] = {
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeUser,
-        bankTypeSystem,
-        bankTypeSystem,
-        bankTypeSystem,
-        bankTypeSystem,
-    };
-    return recovery ? bankTypeUser : banks[bank];
-}
-
-utils::dataContainer* modchipAladdin2mb::readFlash(bool recovery) {
-    utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
-}
-
-uint8_t modchipAladdin2mb::getFlashManufacturerId() {
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-    uint8_t manuf = 0;
-    uint8_t devid = 0;
-    utils::readAmdFlashIds(lpcMemMap, manuf, devid);
-    return manuf;
-}
-
-uint8_t modchipAladdin2mb::getFlashDeviceId() {
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-    uint8_t manuf = 0;
-    uint8_t devid = 0;
-    utils::readAmdFlashIds(lpcMemMap, manuf, devid);
-    return devid;
-}
-
 uint8_t modchipAladdin2mb::getRecoveryFlashManufacturerId() {
     return 0;
 }
@@ -412,157 +370,20 @@ void modchipAladdin2mb::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipAladdin2mb::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780Aladdin);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantSPI2PARAladdin);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipAladdin2mb::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
+const displayVariant kLcdModels1[] = {displayVariantHD44780Aladdin, displayVariantSPI2PARAladdin};
+const displayVariant kLcdModels2[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"Aladdin", 2, kLcdModels1},
+    {"SMBUS", 2, kLcdModels2},
+};
+const lcdConfig kLcdConfig = {false, true, false, 3, kLcdModes};
 
-    supportInfo info;
-    info.supportsLed = false;
-    info.supportsLcd = true;
+} // namespace
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
-
-    info.supportsRecovery = false;
-    return info;
-}
-
-uint8_t modchipAladdin2mb::getLcdModeCount() {
-    return 3;
-}
-
-char* modchipAladdin2mb::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("Aladdin");
-    }
-    if (lcdMode == 2) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipAladdin2mb::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 2;
-    }
-    if (lcdMode == 2) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipAladdin2mb::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipAladdin2mb::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipAladdin2mb::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipAladdin2mb::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-}
-
-void modchipAladdin2mb::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-}
-
-void modchipAladdin2mb::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-}
-
-void modchipAladdin2mb::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-}
-
-void modchipAladdin2mb::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
+const lcdConfig& modchipAladdin2mb::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private
