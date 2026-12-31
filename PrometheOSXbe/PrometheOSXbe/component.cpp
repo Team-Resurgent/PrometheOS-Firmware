@@ -1,4 +1,5 @@
 #include "component.h"
+#include "context.h"
 #include "drawing.h"
 #include "ssfn.h"
 #include "theme.h"
@@ -378,4 +379,26 @@ void component::textPercentBox(const char* label, bool selected, bool disabled, 
 
     drawing::drawBitmapString(context::getBitmapFontSmall(), label, textColor, xPos,
         y + ((height - textHeight) / 2) - 3);
+}
+
+void component::menuList(pointerVector<char*>* items, int32_t selected) {
+    int32_t maxItems = 7;
+
+    int32_t start = 0;
+    if ((int32_t)items->count() >= maxItems) {
+        start = min(max(selected - (maxItems / 2), 0), (int32_t)items->count() - maxItems);
+    }
+
+    int32_t itemCount = min(start + maxItems, (int32_t)items->count()) - start;
+    if (itemCount > 0) {
+        uint32_t yPos = (context::getBufferHeight() - ((itemCount * 40) - 10)) / 2;
+        yPos += theme::getCenterOffset();
+
+        for (int32_t i = 0; i < itemCount; i++) {
+            uint32_t index = start + i;
+            char* menuText = items->get(index);
+            component::button(selected == index, false, menuText, 193, yPos, 322, 30);
+            yPos += 40;
+        }
+    }
 }

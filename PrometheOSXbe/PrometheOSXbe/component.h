@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pointerVector.h"
+
 #include "xboxinternals.h"
 #include "alignment.h"
 
@@ -8,6 +10,8 @@
 class component {
   public:
     static void panel(uint32_t fill, uint32_t stroke, int x, int y, int width, int height);
+    // Centered button list, scrolls after 7 items
+    static void menuList(pointerVector<char*>* items, int32_t selected);
     static void button(bool selected, bool active, const char* label, int x, int y, int width, int height);
     static void splitButton(bool selected, bool active, const char* label1, int label1Width, const char* label2, int x,
         int y, int width, int height, bool label2RightAlign = false);
