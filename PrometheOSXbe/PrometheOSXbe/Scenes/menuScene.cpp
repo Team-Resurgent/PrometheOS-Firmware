@@ -181,6 +181,10 @@ void menuScene::render() {
                 menuText = strdup("AV Settings");
             } else if (sceneItem == sceneItemLauncherFlowScene) {
                 menuText = strdup("Launch XBE");
+#ifndef TOOLS
+            } else if (sceneItem == sceneItemRamTestScene) {
+                menuText = strdup("RAM Test");
+#endif
             } else if (sceneItem == sceneItemDlcSignerScene) {
                 menuText = strdup("DLC / Update Signer");
             } else if (sceneItem == sceneItemXecuter4SettingsScene) {

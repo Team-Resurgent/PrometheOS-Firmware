@@ -1,6 +1,7 @@
 #include "sceneManager.h"
 #include "scene.h"
 #include "flashFlowScene.h"
+#include "ramTestScene.h"
 #include "removeScene.h"
 #include "editFlowScene.h"
 #include "mainScene.h"
@@ -110,6 +111,9 @@ void sceneManager::pushScene(sceneItemEnum sceneItem) {
         sceneItems->add(new utils::intContainer(sceneItemFormatDriveOptionsScene));
 #endif
         sceneItems->add(new utils::intContainer(sceneItemDlcSignerScene));
+#ifndef TOOLS
+        sceneItems->add(new utils::intContainer(sceneItemRamTestScene));
+#endif
         sceneContainer* container =
             new sceneContainer(sceneItem, new menuScene("Select Utility option...", "", sceneItems), "Utilities");
         addScene(container);
@@ -341,6 +345,11 @@ void sceneManager::pushScene(sceneItemEnum sceneItem) {
     } else if (sceneItem == sceneItemLauncherFlowScene) {
         sceneContainer* container = new sceneContainer(sceneItem, new launcherFlowScene(), "Launch XBE");
         addScene(container);
+#ifndef TOOLS
+    } else if (sceneItem == sceneItemRamTestScene) {
+        sceneContainer* container = new sceneContainer(sceneItem, new ramTestScene(), "RAM Test");
+        addScene(container);
+#endif
     } else if (sceneItem == sceneItemDlcSignerScene) {
         sceneContainer* container = new sceneContainer(sceneItem, new dlcSignerScene(), "DLC / Update Signer");
         addScene(container);
