@@ -9,7 +9,14 @@
 
 class modchipXenium : public modchip {
   public:
-    modchipXenium();
+    // is4mb picks the 4MB OpenXenium layout (12 slots, 0x80 bank codes), see detect4mb().
+    modchipXenium(bool is4mb);
+    // 4MB layout needs both the A21 CPLD and a 4MB flash chip.
+    static bool detect4mb();
+    static bool detect4mbCpld();
+    static bool detect4mbFlash();
+    // CPLD slot windows (0xEF bit 6): lone 256K banks at slots 8 and 9 (0x8D / 0x8E), 512K at slots 10-11 (0x8F).
+    static bool detectExtWindowsCpld();
     void setLedColor(uint8_t ledColor);
 
     char* getName();
@@ -22,6 +29,7 @@ class modchipXenium : public modchip {
     uint32_t getBankMemOffset(uint8_t bank);
     uint32_t getBankStartOffset(uint8_t bank);
     uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots);
+    bool isValidSlot(uint8_t id, uint8_t slots);
     utils::dataContainer* readBank(uint8_t bank, bool is_backup = false);
     void eraseBank(uint8_t bank, bool isUpdate);
     void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
@@ -70,5 +78,9 @@ class modchipXenium : public modchip {
     bool sectorErase(uint32_t offset);
 
   private:
+    static bool selectBootloaderBank(uint8_t& value);
+
     CRITICAL_SECTION mMutex;
+    bool mIs4mb;
+    bool mHasExtWindows;
 };
