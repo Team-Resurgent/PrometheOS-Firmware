@@ -29,6 +29,7 @@
         "modchipDummy.cpp",
         "modchipModxo.cpp",
         "modchipSmartxx.cpp",
+        "modchipSmartxxBase.cpp",
         "modchipSmartxxOpx.cpp",
         "modchipXchanger.cpp",
         "modchipXecuter.cpp",
