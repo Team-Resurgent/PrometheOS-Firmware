@@ -105,7 +105,7 @@ class context {
     static void requestScreenshot();
     static void processPendingScreenshot();
     static bool isScreenshotReady();
-    static void requestRemoteView();
+    static void requestRemoteView(uint32_t base, uint32_t detail);
     static void processPendingRemoteView();
     static bool isRemoteViewReady();
     static utils::dataContainer* getRemoteView();

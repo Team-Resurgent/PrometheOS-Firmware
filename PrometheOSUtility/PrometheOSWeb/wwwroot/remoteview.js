@@ -1,4 +1,3 @@
-const REMOTE_VIEW_READY_POLL_MS = 50;
 const REMOTE_VIEW_INTERVAL_KEY = "prometheRemoteViewIntervalMs";
 
 function setScreenshotStatus(message) {
@@ -16,38 +15,84 @@ function setScreenshotStatus(message) {
     status.hidden = false;
 }
 
-function showScreenshotImage(blob) {
-    const view = document.getElementById("screenshotView");
-    const status = document.getElementById("screenshotStatus");
-    if (view == null) {
-        return;
+let remoteSeq = 0;
+let remoteFrame = null;
+let remoteImage = null;
+
+function decodeRemoteFrame(buffer) {
+    const header = new DataView(buffer);
+    if (buffer.byteLength < 16 || header.getUint8(0) !== 82 || header.getUint8(1) !== 86) {
+        throw new Error("Bad remote view frame.");
     }
 
-    const newUrl = window.URL.createObjectURL(blob);
-    let img = document.getElementById("screenshotImage");
+    const isKey = (header.getUint8(2) & 1) !== 0;
+    const width = header.getUint16(12, true);
+    const height = header.getUint16(14, true);
+    const count = width * height;
 
-    if (img == null) {
+    if (isKey) {
+        remoteFrame = new Uint16Array(count);
+    } else if (remoteFrame == null || remoteFrame.length !== count) {
+        throw new Error("Missing previous frame.");
+    }
+
+    const tokens = new Uint16Array(buffer, 16, (buffer.byteLength - 16) >> 1);
+    let t = 0;
+    let o = 0;
+    while (t < tokens.length && o < count) {
+        const token = tokens[t++];
+        if (token & 0x8000) {
+            o += token & 0x7fff;
+        } else if (token & 0x4000) {
+            const run = token & 0x3fff;
+            const value = tokens[t++];
+            for (let i = 0; i < run; i++) {
+                remoteFrame[o++] ^= value;
+            }
+        } else {
+            for (let i = 0; i < token; i++) {
+                remoteFrame[o++] ^= tokens[t++];
+            }
+        }
+    }
+
+    return { width: width, height: height, seq: header.getUint32(4, true) };
+}
+
+function showRemoteFrame(buffer) {
+    const view = document.getElementById("screenshotView");
+    const status = document.getElementById("screenshotStatus");
+    const frame = decodeRemoteFrame(buffer);
+
+    let canvas = document.getElementById("screenshotImage");
+    if (canvas == null) {
         if (status != null) {
             status.hidden = true;
         }
 
-        img = document.createElement("img");
-        img.id = "screenshotImage";
-        img.alt = "Remote view";
-        img.style = "width: 100%; height: auto; display: block";
-        img.src = newUrl;
-        view.appendChild(img);
-        return;
+        canvas = document.createElement("canvas");
+        canvas.id = "screenshotImage";
+        canvas.style = "width: 100%; height: auto; display: block";
+        view.appendChild(canvas);
     }
 
-    const oldUrl = img.src;
-    img.onload = function () {
-        if (oldUrl.startsWith("blob:")) {
-            window.URL.revokeObjectURL(oldUrl);
-        }
-        img.onload = null;
-    };
-    img.src = newUrl;
+    const context = canvas.getContext("2d");
+    if (remoteImage == null || canvas.width !== frame.width || canvas.height !== frame.height) {
+        canvas.width = frame.width;
+        canvas.height = frame.height;
+        remoteImage = context.createImageData(frame.width, frame.height);
+    }
+
+    const pixels = new Uint32Array(remoteImage.data.buffer);
+    for (let i = 0; i < remoteFrame.length; i++) {
+        const value = remoteFrame[i];
+        const r = (value >> 11) & 31;
+        const g = (value >> 5) & 63;
+        const b = value & 31;
+        pixels[i] = 0xff000000 | (((b << 3) | (b >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((r << 3) | (r >> 2));
+    }
+    context.putImageData(remoteImage, 0, 0);
+    remoteSeq = frame.seq;
 }
 
 function isRefreshBusy() {
@@ -314,22 +359,6 @@ window.onload = function () {
     refreshRemoteView();
 };
 
-async function waitForRemoteViewReady() {
-    while (true) {
-        const response = await Promethe.api("remoteviewready.json");
-        if (!response.ok) {
-            throw new Error("Failed to check remote view status.");
-        }
-        const data = await response.json();
-        if (data.ready) {
-            return;
-        }
-        await new Promise(function (resolve) {
-            window.setTimeout(resolve, REMOTE_VIEW_READY_POLL_MS);
-        });
-    }
-}
-
 async function refreshRemoteView() {
     const view = document.getElementById("screenshotView");
     if (view == null || isRefreshBusy()) {
@@ -338,21 +367,18 @@ async function refreshRemoteView() {
 
     try {
         setRefreshBusy(true);
-        setScreenshotStatus("Requesting remote view...");
-        await Promethe.api("takeremoteview");
+        setScreenshotStatus("Loading remote view...");
+        const select = document.getElementById("detail");
+        const detail = select == null ? 2 : (parseInt(select.value, 10) || 2);
 
-        setScreenshotStatus("Waiting for remote view...");
-        await waitForRemoteViewReady();
-
-        setScreenshotStatus("Downloading remote view...");
-        const response = await Promethe.api("downloadremoteview.jpg");
+        const response = await Promethe.api("remoteview.bin?base=" + remoteSeq + "&d=" + detail);
         if (!response.ok) {
             throw new Error("Failed to download remote view.");
         }
 
-        const blob = await response.blob();
-        showScreenshotImage(blob);
+        showRemoteFrame(await response.arrayBuffer());
     } catch (error) {
+        remoteSeq = 0;
         if (document.getElementById("screenshotImage") == null) {
             setScreenshotStatus("Failed to connect.");
         }

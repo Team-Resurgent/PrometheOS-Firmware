@@ -45,5 +45,5 @@ class drawing {
     static void drawBitmapStringAligned(
         bitmapFont* font, const char* message, uint32_t color, horizAlignment hAlign, int x, int y, int width);
     static utils::dataContainer* takeScreenshot();
-    static utils::dataContainer* takeRemoteViewFrame();
+    static utils::dataContainer* takeRemoteViewFrame(uint32_t base, uint32_t detail);
 };

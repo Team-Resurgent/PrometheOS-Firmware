@@ -322,16 +322,26 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
             return httpServer::generateResponse(404, "Screenshot not ready.");
         }
         body = context::getScreenshot();
-    } else if (stringUtility::equals(path, "\\api\\takeremoteview", true)) {
-        context::requestRemoteView();
-        return httpServer::generateResponse(200, "OK");
-    } else if (stringUtility::equals(path, "\\api\\remoteviewready.json", true)) {
-        char* json = stringUtility::formatString("{\"ready\":%s}", context::isRemoteViewReady() ? "true" : "false");
-        body = new utils::dataContainer(json, strlen(json), strlen(json));
-        free(json);
-    } else if (stringUtility::equals(path, "\\api\\downloadremoteview.jpg", true)) {
+    } else if (stringUtility::equals(path, "\\api\\remoteview.bin", true)) {
+        uint32_t base = 0;
+        uint32_t detail = 2;
+        if (query != NULL) {
+            const char* value = strstr(query, "base=");
+            if (value != NULL) {
+                base = (uint32_t)strtoul(value + 5, NULL, 10);
+            }
+            value = strstr(query, "d=");
+            if (value != NULL) {
+                detail = (uint32_t)strtoul(value + 2, NULL, 10);
+            }
+        }
+        context::requestRemoteView(base, detail);
+        const DWORD start = GetTickCount();
+        while (context::isRemoteViewReady() == false && GetTickCount() - start < 2000) {
+            Sleep(2);
+        }
         if (context::isRemoteViewReady() == false) {
-            return httpServer::generateResponse(404, "Remote view not ready.");
+            return httpServer::generateResponse(503, "Remote view not ready.");
         }
         body = context::getRemoteView();
     } else if (stringUtility::equals(path, "\\api\\controller", true)) {

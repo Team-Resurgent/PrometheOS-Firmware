@@ -45,6 +45,8 @@ char* mSecondarySerial = NULL;
 bool mTakeScreenshot = false;
 utils::dataContainer* mScreenshot = NULL;
 bool mTakeRemoteView = false;
+uint32_t mRemoteViewBase = 0;
+uint32_t mRemoteViewDetail = 2;
 utils::dataContainer* mRemoteView = NULL;
 CRITICAL_SECTION mMutex;
 AvRes mAvRes;
@@ -336,7 +338,9 @@ bool context::isScreenshotReady() {
     return getTakeScreenshot() == false && mScreenshot != NULL;
 }
 
-void context::requestRemoteView() {
+void context::requestRemoteView(uint32_t base, uint32_t detail) {
+    mRemoteViewBase = base;
+    mRemoteViewDetail = detail;
     if (mRemoteView != NULL) {
         delete (mRemoteView);
         mRemoteView = NULL;
@@ -346,7 +350,7 @@ void context::requestRemoteView() {
 
 void context::processPendingRemoteView() {
     if (mTakeRemoteView == true) {
-        mRemoteView = drawing::takeRemoteViewFrame();
+        mRemoteView = drawing::takeRemoteViewFrame(mRemoteViewBase, mRemoteViewDetail);
         mTakeRemoteView = false;
     }
 }
