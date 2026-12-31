@@ -1,13 +1,13 @@
 #pragma once
 
-#include "modchipCommon.h"
+#include "modchipFlash.h"
 #include "xboxinternals.h"
 
 #ifndef TOOLS
 #include "settingsManager.h"
 #endif
 
-class modchipXchanger : public modchipCommon {
+class modchipXchanger : public modchipFlash {
   public:
     modchipXchanger();
     void setLedColor(uint8_t ledColor);
@@ -22,10 +22,6 @@ class modchipXchanger : public modchipCommon {
     uint32_t getBankMemOffset(uint8_t bank);
     uint32_t getBankStartOffset(uint8_t bank);
     uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots);
-    utils::dataContainer* readBank(uint8_t bank, bool is_backup = false);
-    void eraseBank(uint8_t bank, bool isUpdate);
-    void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
-    bool verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
 
     uint8_t getFlashBankCount(bool recovery);
     uint8_t getFlashBank(bool recovery, uint8_t bank);
@@ -37,12 +33,12 @@ class modchipXchanger : public modchipCommon {
     void launchTsop(bool safeMode);
     void launchRecovery(bool safeMode);
 
-#ifndef TOOLS
-    void loadSettings(settingsState& settings);
-    void saveSettings(settingsState& settings);
-#endif
-
   protected:
+    uint8_t bootloaderBank();
+#ifndef TOOLS
+    uint8_t settingsBank();
+    uint32_t settingsOffset();
+#endif
     const lcdConfig& getLcdConfig();
     uint8_t userBankCount() {
         return 1;

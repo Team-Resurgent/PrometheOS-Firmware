@@ -95,108 +95,6 @@ uint8_t modchipXchanger::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     return 0;
 }
 
-utils::dataContainer* modchipXchanger::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(XCHANGER_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipXchanger::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 4096;
-    }
-
-    setBank(XCHANGER_BANK_BOOTLOADER);
-
-    setLedColor(LED_COLOR_GREEN);
-}
-
-void modchipXchanger::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_BLUE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if (isUnchanged(i)) {
-            continue;
-        }
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        uint8_t value = (uint8_t)dataContainer->data[i];
-        lpcMemMap[0x5555] = 0xAA;
-        lpcMemMap[0x2AAA] = 0x55;
-        lpcMemMap[0x5555] = 0xA0;
-        lpcMemMap[i] = value;
-        if (!flashWait::programmed(&lpcMemMap[i], value)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xF0;
-
-    setBank(XCHANGER_BANK_BOOTLOADER);
-
-    setLedColor(LED_COLOR_GREEN);
-}
-
-bool modchipXchanger::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(XCHANGER_BANK_BOOTLOADER);
-
-    setLedColor(LED_COLOR_GREEN);
-    return ok;
-}
-
 uint8_t modchipXchanger::getFlashBankCount(bool recovery) {
     return recovery ? 0 : 3;
 }
@@ -230,61 +128,6 @@ void modchipXchanger::launchTsop(bool safeMode) {
 
 void modchipXchanger::launchRecovery(bool safeMode) {
 }
-
-#ifndef TOOLS
-
-void modchipXchanger::loadSettings(settingsState& settings) {
-    setBank(XCHANGER_SETTINGS_BANK);
-
-    setLedColor(LED_COLOR_WHITE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    memcpy(&settings, (void*)&lpcMemMap[XCHANGER_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-
-    setBank(XCHANGER_BANK_BOOTLOADER);
-
-    if (checksum != settings.checksum) {
-        settingsManager::initSettings();
-        settingsManager::saveSettings();
-    }
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-void modchipXchanger::saveSettings(settingsState& settings) {
-    setBank(XCHANGER_SETTINGS_BANK);
-
-    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, SETTINGS_BASE_SIZE, SETTINGS_BASE_SIZE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    setLedColor(LED_COLOR_AMBER);
-    sectorErase(XCHANGER_SETTINGS_OFFSET);
-
-    setLedColor(LED_COLOR_BLUE);
-    for (uint32_t i = 0; i < settingsData->size; i++) {
-        uint8_t value = (uint8_t)settingsData->data[i];
-        lpcMemMap[0x5555] = 0xAA;
-        lpcMemMap[0x2AAA] = 0x55;
-        lpcMemMap[0x5555] = 0xA0;
-        lpcMemMap[XCHANGER_SETTINGS_OFFSET + i] = value;
-        if (!flashWait::programmed(&lpcMemMap[XCHANGER_SETTINGS_OFFSET + i], value)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xF0;
-
-    delete (settingsData);
-
-    setBank(XCHANGER_BANK_BOOTLOADER);
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-#endif
 
 namespace {
 
@@ -322,6 +165,22 @@ bool modchipXchanger::isSettingsMemOffset(uint32_t memOffset) {
     }
     return false;
 }
+
+uint8_t modchipXchanger::bootloaderBank() {
+    return XCHANGER_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipXchanger::settingsBank() {
+    return XCHANGER_SETTINGS_BANK;
+}
+
+uint32_t modchipXchanger::settingsOffset() {
+    return XCHANGER_SETTINGS_OFFSET;
+}
+
+#endif
 
 bool modchipXchanger::sectorErase(uint32_t offset) {
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;

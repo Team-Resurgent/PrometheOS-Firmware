@@ -98,7 +98,6 @@ class modchip {
     static bool isUnchanged(uint32_t bankOffset);
     virtual bool canSkipSectors(uint8_t bank) { return true; }
 
-  private:
     virtual void setBank(uint8_t bank) = 0;
     virtual uint8_t getBank() = 0;
     virtual bool isEraseMemOffset(uint32_t memOffset) = 0;

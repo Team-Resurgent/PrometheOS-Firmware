@@ -158,120 +158,6 @@ uint8_t modchipAladdin2mb::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     return 0;
 }
 
-utils::dataContainer* modchipAladdin2mb::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(ALADDIN2MB_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipAladdin2mb::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 4096;
-    }
-
-    setBank(ALADDIN2MB_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-void modchipAladdin2mb::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_BLUE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if (isUnchanged(i)) {
-            continue;
-        }
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        uint8_t value = (uint8_t)dataContainer->data[i];
-        lpcMemMap[0] = 0x50;
-        lpcMemMap[0] = 0x40;
-        lpcMemMap[i] = value;
-        lpcMemMap[0] = 0x70;
-        if (!flashWait::ready(lpcMemMap, flashWait::programMs)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xff;
-
-    setBank(ALADDIN2MB_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-bool modchipAladdin2mb::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(ALADDIN2MB_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-    return ok;
-}
-
 uint8_t modchipAladdin2mb::getFlashBankCount(bool recovery) {
     return 8;
 }
@@ -315,61 +201,6 @@ void modchipAladdin2mb::launchTsop(bool safeMode) {
 void modchipAladdin2mb::launchRecovery(bool safeMode) {
 }
 
-#ifndef TOOLS
-
-void modchipAladdin2mb::loadSettings(settingsState& settings) {
-    setBank(ALADDIN2MB_SETTINGS_BANK);
-
-    setLedColor(LED_COLOR_WHITE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    memcpy(&settings, (void*)&lpcMemMap[ALADDIN2MB_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-
-    setBank(ALADDIN2MB_BANK_BOOTLOADER);
-
-    if (checksum != settings.checksum) {
-        settingsManager::initSettings();
-        settingsManager::saveSettings();
-    }
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-void modchipAladdin2mb::saveSettings(settingsState& settings) {
-    setBank(ALADDIN2MB_SETTINGS_BANK);
-
-    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, SETTINGS_BASE_SIZE, SETTINGS_BASE_SIZE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    setLedColor(LED_COLOR_AMBER);
-    sectorErase(ALADDIN2MB_SETTINGS_OFFSET);
-
-    setLedColor(LED_COLOR_BLUE);
-    for (uint32_t i = 0; i < settingsData->size; i++) {
-        uint8_t value = (uint8_t)settingsData->data[i];
-        lpcMemMap[0] = 0x50;
-        lpcMemMap[0] = 0x40;
-        lpcMemMap[ALADDIN2MB_SETTINGS_OFFSET + i] = value;
-        lpcMemMap[0] = 0x70;
-        if (!flashWait::ready(lpcMemMap, flashWait::programMs)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xff;
-
-    delete (settingsData);
-
-    setBank(ALADDIN2MB_BANK_BOOTLOADER);
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-#endif
-
 namespace {
 
 const displayVariant kLcdModels1[] = {displayVariantHD44780Aladdin, displayVariantSPI2PARAladdin};
@@ -410,6 +241,30 @@ bool modchipAladdin2mb::isSettingsMemOffset(uint32_t memOffset) {
         return true;
     }
     return false;
+}
+
+uint8_t modchipAladdin2mb::bootloaderBank() {
+    return ALADDIN2MB_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipAladdin2mb::settingsBank() {
+    return ALADDIN2MB_SETTINGS_BANK;
+}
+
+uint32_t modchipAladdin2mb::settingsOffset() {
+    return ALADDIN2MB_SETTINGS_OFFSET;
+}
+
+#endif
+
+bool modchipAladdin2mb::programByte(volatile uint8_t* lpcMemMap, uint32_t i, uint8_t value) {
+    lpcMemMap[0] = 0x50;
+    lpcMemMap[0] = 0x40;
+    lpcMemMap[i] = value;
+    lpcMemMap[0] = 0x70;
+    return flashWait::ready(lpcMemMap, flashWait::programMs);
 }
 
 bool modchipAladdin2mb::sectorErase(uint32_t offset) {

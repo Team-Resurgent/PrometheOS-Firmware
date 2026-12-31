@@ -265,47 +265,6 @@ uint8_t modchipModxo::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     return (tempSlots << 6) | tempId;
 }
 
-utils::dataContainer* modchipModxo::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(MODXO_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipModxo::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 4096;
-    }
-
-    setBank(MODXO_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
 void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
     setBank(bank);
 
@@ -350,42 +309,6 @@ void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, 
 #else
     setLedColor(LED_COLOR_GREEN);
 #endif
-}
-
-bool modchipModxo::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(MODXO_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-    return ok;
 }
 
 uint8_t modchipModxo::getFlashBankCount(bool recovery) {
@@ -483,26 +406,6 @@ void modchipModxo::launchRecovery(bool safeMode) {
 
 #ifndef TOOLS
 
-void modchipModxo::loadSettings(settingsState& settings) {
-    setBank(MODXO_SETTINGS_BANK);
-
-    setLedColor(LED_COLOR_WHITE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    memcpy(&settings, (void*)&lpcMemMap[MODXO_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-
-    setBank(MODXO_BANK_BOOTLOADER);
-
-    if (checksum != settings.checksum) {
-        settingsManager::initSettings();
-        settingsManager::saveSettings();
-    }
-
-    setLedColor(settingsManager::getLedColor());
-}
-
 void modchipModxo::saveSettings(settingsState& settings) {
     setBank(MODXO_SETTINGS_BANK);
 
@@ -592,6 +495,22 @@ bool modchipModxo::isSettingsMemOffset(uint32_t memOffset) {
     }
     return false;
 }
+
+uint8_t modchipModxo::bootloaderBank() {
+    return MODXO_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipModxo::settingsBank() {
+    return MODXO_SETTINGS_BANK;
+}
+
+uint32_t modchipModxo::settingsOffset() {
+    return MODXO_SETTINGS_OFFSET;
+}
+
+#endif
 
 bool modchipModxo::sectorErase(uint32_t offset) {
     if (isProtectedMemOffset(offset)) {

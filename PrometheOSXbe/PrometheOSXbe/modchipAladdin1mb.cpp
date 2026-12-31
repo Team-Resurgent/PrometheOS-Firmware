@@ -83,118 +83,6 @@ uint8_t modchipAladdin1mb::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     return 0;
 }
 
-utils::dataContainer* modchipAladdin1mb::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(ALADDIN1MB_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipAladdin1mb::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 4096;
-    }
-
-    setBank(ALADDIN1MB_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-void modchipAladdin1mb::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_BLUE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if (isUnchanged(i)) {
-            continue;
-        }
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        uint8_t value = (uint8_t)dataContainer->data[i];
-        lpcMemMap[0x5555] = 0xAA;
-        lpcMemMap[0x2AAA] = 0x55;
-        lpcMemMap[0x5555] = 0xA0;
-        lpcMemMap[i] = value;
-        if (!flashWait::programmed(&lpcMemMap[i], value)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xF0;
-
-    setBank(ALADDIN1MB_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-bool modchipAladdin1mb::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(ALADDIN1MB_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-    return ok;
-}
-
 uint8_t modchipAladdin1mb::getFlashBankCount(bool recovery) {
     return 3;
 }
@@ -228,61 +116,6 @@ void modchipAladdin1mb::launchTsop(bool safeMode) {
 
 void modchipAladdin1mb::launchRecovery(bool safeMode) {
 }
-
-#ifndef TOOLS
-
-void modchipAladdin1mb::loadSettings(settingsState& settings) {
-    setBank(ALADDIN1MB_SETTINGS_BANK);
-
-    setLedColor(LED_COLOR_WHITE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    memcpy(&settings, (void*)&lpcMemMap[ALADDIN1MB_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-
-    setBank(ALADDIN1MB_BANK_BOOTLOADER);
-
-    if (checksum != settings.checksum) {
-        settingsManager::initSettings();
-        settingsManager::saveSettings();
-    }
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-void modchipAladdin1mb::saveSettings(settingsState& settings) {
-    setBank(ALADDIN1MB_SETTINGS_BANK);
-
-    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, SETTINGS_BASE_SIZE, SETTINGS_BASE_SIZE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    setLedColor(LED_COLOR_AMBER);
-    sectorErase(ALADDIN1MB_SETTINGS_OFFSET);
-
-    setLedColor(LED_COLOR_BLUE);
-    for (uint32_t i = 0; i < settingsData->size; i++) {
-        uint8_t value = (uint8_t)settingsData->data[i];
-        lpcMemMap[0x5555] = 0xAA;
-        lpcMemMap[0x2AAA] = 0x55;
-        lpcMemMap[0x5555] = 0xA0;
-        lpcMemMap[ALADDIN1MB_SETTINGS_OFFSET + i] = value;
-        if (!flashWait::programmed(&lpcMemMap[ALADDIN1MB_SETTINGS_OFFSET + i], value)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xF0;
-
-    delete (settingsData);
-
-    setBank(ALADDIN1MB_BANK_BOOTLOADER);
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-#endif
 
 namespace {
 
@@ -325,6 +158,22 @@ bool modchipAladdin1mb::isSettingsMemOffset(uint32_t memOffset) {
     }
     return false;
 }
+
+uint8_t modchipAladdin1mb::bootloaderBank() {
+    return ALADDIN1MB_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipAladdin1mb::settingsBank() {
+    return ALADDIN1MB_SETTINGS_BANK;
+}
+
+uint32_t modchipAladdin1mb::settingsOffset() {
+    return ALADDIN1MB_SETTINGS_OFFSET;
+}
+
+#endif
 
 bool modchipAladdin1mb::sectorErase(uint32_t offset) {
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;

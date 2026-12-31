@@ -5,7 +5,8 @@
 
 utils::dataContainer* modchipCommon::readFlash(bool recovery) {
     utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
+    uint8_t count = getFlashBankCount(recovery);
+    for (uint8_t i = 0; i < count; i++) {
         uint8_t bank = getFlashBank(recovery, i);
         uint32_t memOffset = getBankMemOffset(bank);
         utils::dataContainer* bankData = readBank(bank, readFlashAsBackup());

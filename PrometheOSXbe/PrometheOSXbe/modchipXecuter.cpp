@@ -190,122 +190,6 @@ uint8_t modchipXecuter::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     return 0;
 }
 
-utils::dataContainer* modchipXecuter::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(XECUTER_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipXecuter::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 8192;
-    }
-
-    setBank(XECUTER_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-void modchipXecuter::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_BLUE);
-
-    if (checkWriteProtect() == false) {
-        volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-
-        uint32_t memOffset = getBankMemOffset(bank);
-        uint32_t startOffset = getBankStartOffset(bank);
-
-        for (uint32_t i = 0; i < dataContainer->size; i++) {
-            if (isUnchanged(i)) {
-                continue;
-            }
-            if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-                continue;
-            }
-            uint8_t value = (uint8_t)dataContainer->data[i];
-            lpcMemMap[0x5555] = 0xAA;
-            lpcMemMap[0x2AAA] = 0x55;
-            lpcMemMap[0x5555] = 0xA0;
-            lpcMemMap[i] = value;
-            if (!flashWait::programmed(&lpcMemMap[i], value)) {
-                break;
-            }
-        }
-        lpcMemMap[0] = 0xf0;
-    }
-
-    setBank(XECUTER_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-bool modchipXecuter::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(XECUTER_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-    return ok;
-}
-
 uint8_t modchipXecuter::getFlashBankCount(bool recovery) {
     return recovery ? 1 : 8;
 }
@@ -374,65 +258,6 @@ void modchipXecuter::launchRecovery(bool safeMode) {
     HalReturnToFirmware(RETURN_FIRMWARE_REBOOT);
 }
 
-#ifndef TOOLS
-
-void modchipXecuter::loadSettings(settingsState& settings) {
-    setBank(XECUTER_SETTINGS_BANK);
-
-    setLedColor(LED_COLOR_WHITE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    memcpy(&settings, (void*)&lpcMemMap[XECUTER_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-
-    setBank(XECUTER_BANK_BOOTLOADER);
-
-    if (checksum != settings.checksum) {
-        settingsManager::initSettings();
-        settingsManager::saveSettings();
-    }
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-void modchipXecuter::saveSettings(settingsState& settings) {
-    if (checkWriteProtect() == true) {
-        return;
-    }
-
-    setBank(XECUTER_SETTINGS_BANK);
-
-    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, SETTINGS_BASE_SIZE, SETTINGS_BASE_SIZE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    setLedColor(LED_COLOR_AMBER);
-    sectorErase(XECUTER_SETTINGS_OFFSET);
-
-    setLedColor(LED_COLOR_BLUE);
-    for (uint32_t i = 0; i < settingsData->size; i++) {
-        uint8_t value = (uint8_t)settingsData->data[i];
-        lpcMemMap[0x5555] = 0xAA;
-        lpcMemMap[0x2AAA] = 0x55;
-        lpcMemMap[0x5555] = 0xA0;
-        lpcMemMap[XECUTER_SETTINGS_OFFSET + i] = value;
-        if (!flashWait::programmed(&lpcMemMap[XECUTER_SETTINGS_OFFSET + i], value)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xF0;
-
-    delete (settingsData);
-
-    setBank(XECUTER_BANK_BOOTLOADER);
-
-    setLedColor(settingsManager::getLedColor());
-}
-
-#endif
-
 namespace {
 
 const displayVariant kLcdModels1[] = {displayVariantHD44780Xecuter};
@@ -486,6 +311,22 @@ bool modchipXecuter::isSettingsMemOffset(uint32_t memOffset) {
     }
     return false;
 }
+
+uint8_t modchipXecuter::bootloaderBank() {
+    return XECUTER_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipXecuter::settingsBank() {
+    return XECUTER_SETTINGS_BANK;
+}
+
+uint32_t modchipXecuter::settingsOffset() {
+    return XECUTER_SETTINGS_OFFSET;
+}
+
+#endif
 
 bool modchipXecuter::sectorErase(uint32_t offset) {
     if (mBank != XECUTER_BANK_BACKUP_256K && (checkWriteProtect() || isProtectedMemOffset(offset))) {

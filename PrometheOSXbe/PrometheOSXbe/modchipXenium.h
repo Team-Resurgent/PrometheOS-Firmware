@@ -1,13 +1,13 @@
 #pragma once
 
-#include "modchipCommon.h"
+#include "modchipFlash.h"
 #include "xboxinternals.h"
 
 #ifndef TOOLS
 #include "settingsManager.h"
 #endif
 
-class modchipXenium : public modchipCommon {
+class modchipXenium : public modchipFlash {
   public:
     // flashMb is 2, 4 or 8: the 4MB OpenXenium layout has 12 slots, the 8MB one 28. See detect4mb() / detect8mb().
     modchipXenium(uint8_t flashMb);
@@ -34,10 +34,6 @@ class modchipXenium : public modchipCommon {
     uint32_t getBankStartOffset(uint8_t bank);
     uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots);
     bool isValidSlot(uint8_t id, uint8_t slots);
-    utils::dataContainer* readBank(uint8_t bank, bool is_backup = false);
-    void eraseBank(uint8_t bank, bool isUpdate);
-    void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
-    bool verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
 
     uint8_t getFlashBankCount(bool recovery);
     uint8_t getFlashBank(bool recovery, uint8_t bank);
@@ -58,6 +54,15 @@ class modchipXenium : public modchipCommon {
 #endif
 
   protected:
+    uint8_t bootloaderBank();
+    uint32_t eraseStep() {
+        return 8192;
+    }
+    bool programByte(volatile uint8_t* lpcMemMap, uint32_t i, uint8_t value);
+#ifndef TOOLS
+    uint8_t settingsBank();
+    uint32_t settingsOffset();
+#endif
     const lcdConfig& getLcdConfig();
     void lcdLock() {
         EnterCriticalSection(&mMutex);
