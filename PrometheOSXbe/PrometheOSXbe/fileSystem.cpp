@@ -24,22 +24,37 @@ namespace {
 
     uint32_t mMaxFileContainerID = 0;
 
+    // The handle table is shared by the UI, FTP and upload writer threads
+    struct FileTableLock {
+        CRITICAL_SECTION section;
+        FileTableLock() {
+            InitializeCriticalSection(&section);
+        }
+    };
+    FileTableLock mFileTableLock;
+
     pointerMap<FileContainer*>* mFileContainerMap = new pointerMap<FileContainer*>(true);
 
     uint32_t addFileContainer(FileContainer* fileContainer) {
+        EnterCriticalSection(&mFileTableLock.section);
         uint32_t result = mMaxFileContainerID;
         mFileContainerMap->add(result, fileContainer);
         mMaxFileContainerID++;
+        LeaveCriticalSection(&mFileTableLock.section);
         return result;
     }
 
     FileContainer* getFileContainer(uint32_t fileHandle) {
+        EnterCriticalSection(&mFileTableLock.section);
         FileContainer* fileContainer = mFileContainerMap->get(fileHandle);
+        LeaveCriticalSection(&mFileTableLock.section);
         return fileContainer;
     }
 
     void deleteFileContainer(uint32_t fileHandle) {
+        EnterCriticalSection(&mFileTableLock.section);
         mFileContainerMap->removeKey(fileHandle);
+        LeaveCriticalSection(&mFileTableLock.section);
     }
 
     static uint32_t minUint32(uint32_t a, uint32_t b) {
