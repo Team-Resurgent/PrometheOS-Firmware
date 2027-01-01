@@ -67,6 +67,7 @@ enum sceneItemEnum {
     sceneItemKeyboardScene,
     sceneItemFrontLedSelectorScene,
     sceneItemXecuter4SettingsScene,
+    sceneItemRamTestScene,
 };
 
 typedef void (*SceneOnClosingCallback)(sceneResult result, void* context, scene* scene);
