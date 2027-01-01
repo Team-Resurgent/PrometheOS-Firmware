@@ -24,6 +24,7 @@ HttpOnGetCallback mOnGetCallback;
 HttpOnPostCallback mOnPostCallback;
 HttpOnResponseSentCallback mOnResponseSentCallback;
 HttpOnUploadCallback mOnUploadCallback;
+HttpOnDownloadCallback mOnDownloadCallback;
 
 // Sizes here come from the network, so unlike the dataContainer constructors this returns NULL on failure
 utils::dataContainer* tryCreateContainer(const char* source, uint32_t size, uint32_t copySize) {
@@ -99,6 +100,10 @@ void httpServer::removeOnResponseSentCallback() {
 
 void httpServer::registerOnUploadCallback(HttpOnUploadCallback callback) {
     mOnUploadCallback = callback;
+}
+
+void httpServer::registerOnDownloadCallback(HttpOnDownloadCallback callback) {
+    mOnDownloadCallback = callback;
 }
 
 utils::dataContainer* httpServer::generateResponse(const int errorCode, const char* message) {
@@ -242,6 +247,33 @@ bool httpServer::beginUpload(HttpClientSocket* client) {
 
     delete (typeParts);
     free(boundary);
+    free(path);
+    return true;
+}
+
+// True if the request is a download. The response starts with the header, the file follows in blocks
+bool httpServer::beginDownload(HttpClientSocket* client) {
+    if (mOnDownloadCallback == NULL) {
+        return false;
+    }
+
+    char* path = mOnDownloadCallback(client->requestBody->path, client->requestBody->query);
+    if (path == NULL) {
+        return false;
+    }
+
+    client->download = new fileDownload(path);
+    if (!client->download->isOpen()) {
+        client->dataOut = generateResponse(404, "File not found.");
+    } else {
+        client->dataOut = new utils::dataContainer();
+        client->dataOut->data = stringUtility::formatString(
+            "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-cache\r\nContent-Type: "
+            "application/octet-stream\r\nX-Content-Type-Options: nosniff\r\nContent-Length: %lu\r\n\r\n",
+            client->download->remaining());
+        client->dataOut->size = strlen(client->dataOut->data);
+    }
+
     free(path);
     return true;
 }
@@ -457,13 +489,12 @@ void httpServer::refresh() {
                                                                           : generateResponse(500, "Upload failed.");
                 delete (current_client->upload);
                 current_client->upload = NULL;
-                mRxTxData = true;
             } else if (stringUtility::equals(current_client->requestBody->verb, "GET", false)) {
-                current_client->dataOut = processGet(current_client->requestBody);
-                mRxTxData = true;
+                if (!beginDownload(current_client)) {
+                    current_client->dataOut = processGet(current_client->requestBody);
+                }
             } else if (stringUtility::equals(current_client->requestBody->verb, "POST", false)) {
                 current_client->dataOut = processPost(current_client->requestBody, current_client->dataIn);
-                mRxTxData = true;
             } else {
                 char* errorMessage =
                     stringUtility::formatString("Unsupported Verb %s", current_client->requestBody->verb);
@@ -506,8 +537,18 @@ void httpServer::refresh() {
         }
 
         if (current_client->totalSent >= current_client->dataOut->size) {
+            // A download carries on with the next block. A failed read closes early, short of Content-Length
+            if (current_client->download != NULL && current_client->download->remaining() > 0) {
+                utils::dataContainer* block = current_client->download->next();
+                if (block != NULL) {
+                    delete (current_client->dataOut);
+                    current_client->dataOut = block;
+                    current_client->totalSent = 0;
+                    continue;
+                }
+            }
+
             utils::debugPrint("Data sent\n");
-            mRxTxData = false;
 
             const int closeResult = socketUtility::endBrokerSocket(current_client->socket);
             if (closeResult == EXIT_FAILURE) {
@@ -530,6 +571,12 @@ void httpServer::refresh() {
                 mClientSockets->remove(i);
             }
         }
+    }
+
+    // Poll without the idle sleep while any response is still being sent
+    mRxTxData = false;
+    for (unsigned int i = 0; i < mClientSockets->count(); ++i) {
+        mRxTxData = mRxTxData || mClientSockets->get(i)->dataOut != NULL;
     }
 }
 

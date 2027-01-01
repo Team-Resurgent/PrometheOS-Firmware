@@ -16,7 +16,6 @@ class webApi {
     static bool isDriveMountReady();
     static bool isAllowedPath(const char* path);
     static bool isDriveRootPath(const char* path);
-    static utils::dataContainer* readFileForDownload(const char* path);
     static bool restoreEepromFromData(const char* data, uint32_t size);
     static bool parseLaunchBankQuery(const char* query, int& bankId, bool& safeMode);
     static bool parseSafeModeFlag(const char* query);

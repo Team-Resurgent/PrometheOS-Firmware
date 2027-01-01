@@ -581,43 +581,6 @@ char* webApi::getFilesJson(const char* path) {
     return json;
 }
 
-utils::dataContainer* webApi::readFileForDownload(const char* path) {
-    if (isAllowedPath(path) == false) {
-        return NULL;
-    }
-
-    uint32_t fileHandle = 0;
-    if (fileSystem::fileOpen(path, fileSystem::FileModeRead, fileSystem::FileSystem, fileHandle) == false) {
-        return NULL;
-    }
-
-    uint32_t fileSize = 0;
-    if (fileSystem::fileSize(fileHandle, fileSize) == false || fileSize == 0) {
-        fileSystem::fileClose(fileHandle);
-        return NULL;
-    }
-
-    char* buffer = (char*)malloc(fileSize + 1);
-    if (buffer == NULL) {
-        fileSystem::fileClose(fileHandle);
-        return NULL;
-    }
-    buffer[fileSize] = 0;
-
-    utils::dataContainer* body = new utils::dataContainer();
-    body->data = buffer;
-    body->size = fileSize;
-    uint32_t bytesRead = 0;
-    bool ok = fileSystem::fileRead(fileHandle, body->data, fileSize, bytesRead);
-    fileSystem::fileClose(fileHandle);
-    if (ok == false || bytesRead != fileSize) {
-        delete (body);
-        return NULL;
-    }
-
-    return body;
-}
-
 bool webApi::restoreEepromFromData(const char* data, uint32_t size) {
     if (data == NULL || size < EEPROM_SIZE) {
         return false;

@@ -186,13 +186,6 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
         body = new utils::dataContainer(filesJson, strlen(filesJson), strlen(filesJson));
         free(filesJson);
         free(decodedPath);
-    } else if (isTools == false && stringUtility::equals(path, "\\api\\downloadfile", true)) {
-        char* decodedPath = webApi::urlDecode(query);
-        body = webApi::readFileForDownload(decodedPath);
-        free(decodedPath);
-        if (body == NULL) {
-            return httpServer::generateResponse(404, "File not found.");
-        }
     } else if (isTools == false && stringUtility::equals(path, "\\api\\deletefile", true)) {
         char* decodedPath = webApi::urlDecode(query);
         if (webApi::isAllowedPath(decodedPath) == false) {
@@ -381,7 +374,34 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
     return result;
 }
 
+// The parser recurses, so deeply nested input would overflow the stack
+static bool isNestedTooDeep(const char* json) {
+    int depth = 0;
+    bool inString = false;
+    for (const char* p = json; *p != 0; p++) {
+        if (inString) {
+            if (*p == '\\' && p[1] != 0) {
+                p++;
+            } else if (*p == '"') {
+                inString = false;
+            }
+        } else if (*p == '"') {
+            inString = true;
+        } else if (*p == '{' || *p == '[') {
+            if (++depth > 32) {
+                return true;
+            }
+        } else if (*p == '}' || *p == ']') {
+            depth--;
+        }
+    }
+    return false;
+}
+
 static struct json_value_s* parseJsonObject(const char* json) {
+    if (isNestedTooDeep(json)) {
+        return NULL;
+    }
     struct json_value_s* root = json_parse(json, strlen(json));
     if (root != NULL && root->type != json_type_object) {
         free(root);
@@ -583,6 +603,22 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
     }
 
     return httpServer::generateResponse(404, "Not Found");
+}
+
+char* onDownloadCallback(const char* path, const char* query) {
+#ifdef TOOLS
+    return NULL;
+#else
+    if (!stringUtility::equals(path, "\\api\\downloadfile", true)) {
+        return NULL;
+    }
+    char* filePath = webApi::urlDecode(query);
+    if (!webApi::isAllowedPath(filePath)) {
+        free(filePath);
+        return NULL;
+    }
+    return filePath;
+#endif
 }
 
 char* onUploadCallback(const char* path, const char* query) {
@@ -1030,6 +1066,7 @@ void __cdecl main() {
     httpServer::registerOnPostCallback(onPostCallback);
     httpServer::registerOnResponseSentCallback(onResponseSentCallback);
     httpServer::registerOnUploadCallback(onUploadCallback);
+    httpServer::registerOnDownloadCallback(onDownloadCallback);
 
     if (deviceCreated == false) {
         network::init();
