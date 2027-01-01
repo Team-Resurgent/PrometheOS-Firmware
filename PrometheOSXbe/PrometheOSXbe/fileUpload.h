@@ -1,5 +1,6 @@
 #pragma once
 
+#include "asyncWriter.h"
 #include "fileSystem.h"
 #include "stringUtility.h"
 #include "xboxinternals.h"
@@ -12,15 +13,18 @@ class fileUpload {
         mDelimiter = stringUtility::formatString("\r\n--%s", boundary);
         mDelimiterLength = strlen(mDelimiter);
         mBuffer = (char*)malloc(headerMax + blockSize + mDelimiterLength + 4);
+        mSpare = (char*)malloc(headerMax + blockSize + mDelimiterLength + 4);
         mLength = 0;
         mInData = false;
         mFailed = false;
         mDone = false;
         mOpen = mBuffer != NULL && fileSystem::fileOpen(path, fileSystem::FileModeWrite, fileSystem::FileSystem, mHandle);
+        mAsync = mOpen && mSpare != NULL && mWriter.start(mHandle);
     }
 
     // An unfinished upload leaves no file behind
     ~fileUpload() {
+        mWriter.finish();
         if (mOpen) {
             fileSystem::fileClose(mHandle);
             if (!mDone) {
@@ -30,6 +34,7 @@ class fileUpload {
         free(mPath);
         free(mDelimiter);
         free(mBuffer);
+        free(mSpare);
     }
 
     bool isOpen() const {
@@ -61,15 +66,14 @@ class fileUpload {
 
             // Whole blocks only, FATX is slow on writes that start mid sector
             while (mLength >= blockSize + keep && !mFailed) {
-                write(blockSize);
-                drop(blockSize);
+                writeBlock();
             }
         }
     }
 
     bool finish() {
         const int end = mInData && !mFailed ? find(mDelimiter, mDelimiterLength) : -1;
-        if (end < 0) {
+        if (end < 0 || !mWriter.finish()) {
             return false;
         }
         write(end);
@@ -97,6 +101,24 @@ class fileUpload {
         }
     }
 
+    // Writes one block and drops it from the buffer
+    void writeBlock() {
+        if (!mAsync) {
+            write(blockSize);
+            drop(blockSize);
+            return;
+        }
+        if (!mWriter.submit(mBuffer, blockSize)) {
+            mFailed = true;
+            return;
+        }
+        mLength -= blockSize;
+        memcpy(mSpare, mBuffer + blockSize, mLength);
+        char* full = mBuffer;
+        mBuffer = mSpare;
+        mSpare = full;
+    }
+
     void drop(uint32_t length) {
         mLength -= length;
         memmove(mBuffer, mBuffer + length, mLength);
@@ -106,6 +128,9 @@ class fileUpload {
     char* mDelimiter;
     uint32_t mDelimiterLength;
     char* mBuffer;
+    char* mSpare;
+    AsyncWriter mWriter;
+    bool mAsync;
     uint32_t mLength;
     uint32_t mHandle;
     bool mOpen;

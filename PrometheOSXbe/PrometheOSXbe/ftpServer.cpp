@@ -1,4 +1,5 @@
 #include "ftpServer.h"
+#include "asyncWriter.h"
 #include "socketUtility.h"
 #include "fileSystem.h"
 #include "driveManager.h"
@@ -1114,47 +1115,56 @@ bool ftpServer::receiveSocketFile(uint64_t sCmd, uint64_t sData, uint32_t fileHa
     uint32_t socketBufferSize = RECV_SOCKET_BUFFER_SIZE;
     socketUtility::setSocketRecvSize(sData, socketBufferSize);
 
-    int driveSectorBufferSize = 128 * 1024;
-    int combinedBufferSize = socketBufferSize + driveSectorBufferSize;
-    char* combinedBuffer = (char*)malloc(combinedBufferSize);
+    const uint32_t blockSize = 128 * 1024;
+    char* current = (char*)malloc(socketBufferSize + blockSize);
+    char* spare = (char*)malloc(socketBufferSize + blockSize);
+    AsyncWriter writer;
+    const bool async = spare != NULL && writer.start(fileHandle);
 
     bool fileComplete = false;
+    bool result = current != NULL;
+    uint32_t pending = 0; // bytes collected in "current"
 
-    uint32_t totalBytesToWrite = 0;
-    uint32_t totalWritten = 0;
-
-    while (true) {
-        while (!fileComplete && totalBytesToWrite < (uint32_t)driveSectorBufferSize) {
+    while (result) {
+        while (!fileComplete && pending < blockSize) {
             uint32_t bytesRead = 0;
-            if (socketReceiveData(sData, combinedBuffer + totalBytesToWrite, socketBufferSize, &bytesRead) !=
-                ReceiveStatus_OK) {
-                free(combinedBuffer);
-                return false;
-            }
-            totalBytesToWrite += bytesRead;
-            if (bytesRead == 0) {
-                fileComplete = true;
+            if (socketReceiveData(sData, current + pending, socketBufferSize, &bytesRead) != ReceiveStatus_OK) {
+                result = false;
                 break;
             }
+            pending += bytesRead;
+            fileComplete = bytesRead == 0;
+        }
+        if (!result || pending == 0) {
+            break;
         }
 
-        if (fileComplete && totalBytesToWrite == 0) {
-            free(combinedBuffer);
-            return true;
+        // Whole blocks until the data ends
+        const uint32_t length = min(blockSize, pending);
+        if (async) {
+            result = writer.submit(current, length);
+            memcpy(spare, current + length, pending - length);
+            char* full = current;
+            current = spare;
+            spare = full;
+        } else {
+            uint32_t written = 0;
+            result = fileSystem::fileWrite(fileHandle, current, length, written) && written == length;
+            memmove(current, current + length, pending - length);
         }
-
-        uint32_t bytesWritten = 0;
-        uint32_t bytesToWrite = min((uint32_t)driveSectorBufferSize, totalBytesToWrite);
-        if (!fileSystem::fileWrite(fileHandle, combinedBuffer, bytesToWrite, bytesWritten)) {
-            utils::debugPrint("Error: WriteFile failed: %i", GetLastError());
-            free(combinedBuffer);
-            return false;
-        }
-
-        totalBytesToWrite -= bytesWritten;
-        totalWritten += bytesWritten;
-        memmove(combinedBuffer, combinedBuffer + bytesWritten, totalBytesToWrite);
+        pending -= length;
     }
+
+    // The last block must be on disk before the caller closes the file
+    if (async && !writer.finish()) {
+        result = false;
+    }
+    if (!result) {
+        utils::debugPrint("Error: receiving file failed: %i", GetLastError());
+    }
+    free(current);
+    free(spare);
+    return result;
 }
 
 bool ftpServer::sendSocketFile(uint64_t sCmd, uint64_t sData, uint32_t fileHandle, uint32_t* pdwAbortFlag) {
