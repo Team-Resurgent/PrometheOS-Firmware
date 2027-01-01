@@ -42,9 +42,9 @@ char* mDriveModel = NULL;
 char* mDriveSerial = NULL;
 char* mSecondaryModel = NULL;
 char* mSecondarySerial = NULL;
-bool mTakeScreenshot = false;
-utils::dataContainer* mScreenshot = NULL;
 bool mTakeRemoteView = false;
+uint32_t mRemoteViewBase = 0;
+uint32_t mRemoteViewDetail = 2;
 utils::dataContainer* mRemoteView = NULL;
 CRITICAL_SECTION mMutex;
 AvRes mAvRes;
@@ -298,47 +298,9 @@ char* context::getSecondarySerial() {
     return mSecondarySerial == NULL ? strdup("") : strdup(mSecondarySerial);
 }
 
-void context::setTakeScreenshot(bool takeScreenshot) {
-    mTakeScreenshot = takeScreenshot;
-}
-
-bool context::getTakeScreenshot() {
-    return mTakeScreenshot;
-}
-
-void context::setScreenshot(utils::dataContainer* screenshot) {
-    if (mScreenshot != NULL) {
-        delete (mScreenshot);
-    }
-    mScreenshot = screenshot;
-}
-
-utils::dataContainer* context::getScreenshot() {
-    if (mScreenshot == NULL) {
-        return NULL;
-    }
-    utils::dataContainer* screenshotCopy =
-        new utils::dataContainer(mScreenshot->data, mScreenshot->size, mScreenshot->size);
-    return screenshotCopy;
-}
-
-void context::requestScreenshot() {
-    setScreenshot(NULL);
-    setTakeScreenshot(true);
-}
-
-void context::processPendingScreenshot() {
-    if (getTakeScreenshot() == true) {
-        setScreenshot(drawing::takeScreenshot());
-        setTakeScreenshot(false);
-    }
-}
-
-bool context::isScreenshotReady() {
-    return getTakeScreenshot() == false && mScreenshot != NULL;
-}
-
-void context::requestRemoteView() {
+void context::requestRemoteView(uint32_t base, uint32_t detail) {
+    mRemoteViewBase = base;
+    mRemoteViewDetail = detail;
     if (mRemoteView != NULL) {
         delete (mRemoteView);
         mRemoteView = NULL;
@@ -348,7 +310,7 @@ void context::requestRemoteView() {
 
 void context::processPendingRemoteView() {
     if (mTakeRemoteView == true) {
-        mRemoteView = drawing::takeRemoteViewFrame();
+        mRemoteView = drawing::takeRemoteViewFrame(mRemoteViewBase, mRemoteViewDetail);
         mTakeRemoteView = false;
     }
 }

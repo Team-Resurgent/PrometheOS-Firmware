@@ -1,4 +1,3 @@
-const REMOTE_VIEW_READY_POLL_MS = 50;
 const REMOTE_VIEW_INTERVAL_KEY = "prometheRemoteViewIntervalMs";
 
 function setScreenshotStatus(message) {
@@ -16,38 +15,39 @@ function setScreenshotStatus(message) {
     status.hidden = false;
 }
 
-function showScreenshotImage(blob) {
+let remoteSeq = 0;
+let remoteFrame = null;
+let remoteImage = null;
+let screenshotBusy = false;
+
+function showRemoteFrame(buffer) {
     const view = document.getElementById("screenshotView");
     const status = document.getElementById("screenshotStatus");
-    if (view == null) {
-        return;
-    }
+    const frame = Promethe.decodeFrame(buffer, remoteFrame);
+    remoteFrame = frame.pixels;
 
-    const newUrl = window.URL.createObjectURL(blob);
-    let img = document.getElementById("screenshotImage");
-
-    if (img == null) {
+    let canvas = document.getElementById("screenshotImage");
+    if (canvas == null) {
         if (status != null) {
             status.hidden = true;
         }
 
-        img = document.createElement("img");
-        img.id = "screenshotImage";
-        img.alt = "Remote view";
-        img.style = "width: 100%; height: auto; display: block";
-        img.src = newUrl;
-        view.appendChild(img);
-        return;
+        canvas = document.createElement("canvas");
+        canvas.id = "screenshotImage";
+        canvas.style = "width: 100%; height: auto; display: block";
+        view.appendChild(canvas);
     }
 
-    const oldUrl = img.src;
-    img.onload = function () {
-        if (oldUrl.startsWith("blob:")) {
-            window.URL.revokeObjectURL(oldUrl);
-        }
-        img.onload = null;
-    };
-    img.src = newUrl;
+    const context = canvas.getContext("2d");
+    if (remoteImage == null || canvas.width !== frame.width || canvas.height !== frame.height) {
+        canvas.width = frame.width;
+        canvas.height = frame.height;
+        remoteImage = context.createImageData(frame.width, frame.height);
+    }
+
+    Promethe.paintFrame(remoteFrame, remoteImage);
+    context.putImageData(remoteImage, 0, 0);
+    remoteSeq = frame.seq;
 }
 
 function isRefreshBusy() {
@@ -314,45 +314,26 @@ window.onload = function () {
     refreshRemoteView();
 };
 
-async function waitForRemoteViewReady() {
-    while (true) {
-        const response = await Promethe.api("remoteviewready.json");
-        if (!response.ok) {
-            throw new Error("Failed to check remote view status.");
-        }
-        const data = await response.json();
-        if (data.ready) {
-            return;
-        }
-        await new Promise(function (resolve) {
-            window.setTimeout(resolve, REMOTE_VIEW_READY_POLL_MS);
-        });
-    }
-}
-
 async function refreshRemoteView() {
     const view = document.getElementById("screenshotView");
-    if (view == null || isRefreshBusy()) {
+    if (view == null || isRefreshBusy() || screenshotBusy) {
         return;
     }
 
     try {
         setRefreshBusy(true);
-        setScreenshotStatus("Requesting remote view...");
-        await Promethe.api("takeremoteview");
+        setScreenshotStatus("Loading remote view...");
+        const select = document.getElementById("detail");
+        const detail = select == null ? 2 : (parseInt(select.value, 10) || 2);
 
-        setScreenshotStatus("Waiting for remote view...");
-        await waitForRemoteViewReady();
-
-        setScreenshotStatus("Downloading remote view...");
-        const response = await Promethe.api("downloadremoteview.jpg");
+        const response = await Promethe.api("remoteview.bin?base=" + remoteSeq + "&d=" + detail);
         if (!response.ok) {
             throw new Error("Failed to download remote view.");
         }
 
-        const blob = await response.blob();
-        showScreenshotImage(blob);
+        showRemoteFrame(await response.arrayBuffer());
     } catch (error) {
+        remoteSeq = 0;
         if (document.getElementById("screenshotImage") == null) {
             setScreenshotStatus("Failed to connect.");
         }
@@ -363,22 +344,6 @@ async function refreshRemoteView() {
 
 function screenshot() {
     refreshRemoteView();
-}
-
-async function waitForScreenshotReady() {
-    while (true) {
-        const response = await Promethe.api("screenshotready.json");
-        if (!response.ok) {
-            throw new Error("Failed to check screenshot status.");
-        }
-        const data = await response.json();
-        if (data.ready) {
-            return;
-        }
-        await new Promise(function (resolve) {
-            window.setTimeout(resolve, 100);
-        });
-    }
 }
 
 function setScreenshotButtonBusy(isBusy) {
@@ -401,25 +366,19 @@ async function takeScreenshot() {
     try {
         setScreenshotButtonBusy(true);
         Promethe.toast("Capturing screenshot...");
-        await Promethe.api("takescreenshot");
-        await waitForScreenshotReady();
-        const response = await Promethe.api("downloadscreenshot");
-        if (!response.ok) {
-            throw new Error("Failed to download screenshot.");
+        screenshotBusy = true;
+        while (isRefreshBusy()) {
+            await new Promise(function (resolve) {
+                window.setTimeout(resolve, 20);
+            });
         }
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = "screenshot.png";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        window.URL.revokeObjectURL(url);
+        await Promethe.saveScreenshot();
         Promethe.toast("Screenshot saved.", "success");
     } catch (error) {
         Promethe.toast("Screenshot failed.", "error");
     } finally {
+        remoteSeq = 0;
+        screenshotBusy = false;
         setScreenshotButtonBusy(false);
     }
 }
