@@ -324,7 +324,7 @@ image* drawing::renderRoundedRect(const char* cacheKey, uint32_t width, uint32_t
 bitmapFont* drawing::generateBitmapFont(
     const char* fontName, int fontStyle, int fontSize, int lineHeight, int spacing, int textureDimension) {
     bitmapFont* font = new bitmapFont();
-    font->charMap = new pointerMap<math::rectI*>(true);
+    memset(font->glyphs, 0, sizeof(font->glyphs));
 
     ssfn_select(mFontContext, SSFN_FAMILY_ANY, fontName, fontStyle, fontSize);
 
@@ -371,9 +371,7 @@ bitmapFont* drawing::generateBitmapFont(
         rect->width = bounds.width;
         rect->height = bounds.height;
 
-        char* unicodeString = stringUtility::formatString("%i", unicode);
-        font->charMap->add(unicodeString, rect);
-        free(unicodeString);
+        font->glyphs[unicode] = rect;
 
         ssfn_buf_t buffer;
         memset(&buffer, 0, sizeof(buffer));
@@ -421,9 +419,7 @@ void drawing::measureBitmapString(bitmapFont* font, const char* message, int* wi
             continue;
         }
 
-        char* unicodeString = stringUtility::formatString("%i", unicode);
-        math::rectI* rect = font->charMap->get(unicodeString);
-        free(unicodeString);
+        math::rectI* rect = font->glyph(unicode);
         if (rect == NULL) {
             continue;
         }
@@ -584,25 +580,16 @@ void drawing::drawBitmapString(bitmapFont* font, const char* message, uint32_t c
         char* nextCharPos = currentCharPos;
         uint32_t unicode = ssfn_utf8(&nextCharPos);
 
-        int32_t length = nextCharPos - currentCharPos;
-        char* currentChar = (char*)malloc(length + 1);
-        memcpy(currentChar, currentCharPos, length);
-        currentChar[length] = 0;
-
         currentCharPos = nextCharPos;
 
-        if (stringUtility::equals(currentChar, "\n", false) == true) {
-            free(currentChar);
+        if (unicode == '\n') {
             xPos = x;
             yPos += font->lineHeight;
             continue;
         }
 
-        char* unicodeString = stringUtility::formatString("%i", unicode);
-        math::rectI* rect = font->charMap->get(unicodeString);
-        free(unicodeString);
+        math::rectI* rect = font->glyph(unicode);
         if (rect == NULL) {
-            free(currentChar);
             continue;
         }
 
@@ -632,7 +619,6 @@ void drawing::drawBitmapString(bitmapFont* font, const char* message, uint32_t c
             math::sizeF((float)rect->width, (float)rect->height), uvRect, charColor);
 
         xPos = xPos + rect->width + font->spacing;
-        free(currentChar);
     }
 
     if (vertices->size() > 0) {
