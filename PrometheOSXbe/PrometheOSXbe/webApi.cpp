@@ -53,8 +53,15 @@ bool jsonNeedsComma(const char* json) {
 }
 
 char* appendJsonString(char* json, const char* fragment) {
-    char* result = stringUtility::formatString("%s%s", json, fragment);
-    free(json);
+    // formatString is far too slow to rebuild a long list on every append
+    const size_t length = strlen(json);
+    const size_t added = strlen(fragment) + 1;
+    char* result = (char*)realloc(json, length + added);
+    if (result == NULL) {
+        free(json);
+        return NULL;
+    }
+    memcpy(result + length, fragment, added);
     return result;
 }
 
