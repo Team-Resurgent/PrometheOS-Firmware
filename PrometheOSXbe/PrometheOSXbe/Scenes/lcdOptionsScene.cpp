@@ -221,25 +221,7 @@ void lcdOptionsScene::render() {
         }
     }
 
-    int32_t maxItems = 7;
-
-    int32_t start = 0;
-    if ((int32_t)menuItems->count() >= maxItems) {
-        start = min(max(mSelectedControl - (maxItems / 2), 0), (int32_t)menuItems->count() - maxItems);
-    }
-
-    int32_t itemCount = min(start + maxItems, (int32_t)menuItems->count()) - start;
-    if (itemCount > 0) {
-        uint32_t yPos = (context::getBufferHeight() - ((itemCount * 40) - 10)) / 2;
-        yPos += theme::getCenterOffset();
-
-        for (int32_t i = 0; i < itemCount; i++) {
-            uint32_t index = start + i;
-            char* menuText = menuItems->get(index);
-            component::button(mSelectedControl == index, false, menuText, 193, yPos, 322, 30);
-            yPos += 40;
-        }
-    }
+    component::menuList(menuItems, mSelectedControl);
 
     free(lcdContrast);
     free(lcdBacklight);

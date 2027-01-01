@@ -20,6 +20,8 @@ class filePickerScene : public scene {
     void update();
     void render();
     char* getFilePath();
+    // Shared closing callback: takes the picked path and goes to scene 1
+    static void handleClosing(sceneResult result, scene* picker, char** filePath, uint32_t* currentSceneId, uint32_t cancelSceneId);
 
   private:
     pointerVector<fileSystem::FileInfoDetail*>* getFileInfoDetails();

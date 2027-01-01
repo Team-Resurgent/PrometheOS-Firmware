@@ -64,18 +64,7 @@ void backupEepromScene::update() {
 }
 
 void backupEepromScene::render() {
-    component::panel(theme::getPanelFillColor(), theme::getPanelStrokeColor(), 16, 16, 688, 448);
-    drawing::drawBitmapStringAligned(context::getBitmapFontMedium(), "Backup EEPROM...", theme::getHeaderTextColor(),
-        theme::getHeaderAlign(), 40, theme::getHeaderY(), 640);
-
-    int yPos = (context::getBufferHeight() - (40 + 44)) / 2;
-    yPos += theme::getCenterOffset();
-
-    drawing::drawBitmapString(context::getBitmapFontMedium(), "Status", theme::getHeaderTextColor(), 193, yPos);
-
-    yPos += 40;
-
-    component::textBox(mProgress, false, false, horizAlignmentCenter, 193, yPos, 322, 44, false, false, false);
+    component::statusScreen("Backup EEPROM...", mProgress);
 
     if (mDone == false) {
         drawing::drawBitmapString(
