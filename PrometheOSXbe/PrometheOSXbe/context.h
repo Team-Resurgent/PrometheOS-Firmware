@@ -21,13 +21,20 @@ typedef struct image {
 } image;
 
 typedef struct bitmapFont {
-    pointerMap<math::rectI*>* charMap;
+    static const uint32_t glyphCount = 0xB7; // Up to the last character in the font
+    math::rectI* glyphs[glyphCount];
     image* image;
     int lineHeight;
     int spacing;
 
+    math::rectI* glyph(uint32_t unicode) const {
+        return unicode < glyphCount ? glyphs[unicode] : NULL;
+    }
+
     ~bitmapFont() {
-        delete (charMap);
+        for (uint32_t i = 0; i < glyphCount; i++) {
+            delete (glyphs[i]);
+        }
         delete (image);
     }
 

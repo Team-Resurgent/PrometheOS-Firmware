@@ -53,8 +53,15 @@ bool jsonNeedsComma(const char* json) {
 }
 
 char* appendJsonString(char* json, const char* fragment) {
-    char* result = stringUtility::formatString("%s%s", json, fragment);
-    free(json);
+    // formatString is far too slow to rebuild a long list on every append
+    const size_t length = strlen(json);
+    const size_t added = strlen(fragment) + 1;
+    char* result = (char*)realloc(json, length + added);
+    if (result == NULL) {
+        free(json);
+        return NULL;
+    }
+    memcpy(result + length, fragment, added);
     return result;
 }
 
@@ -63,7 +70,9 @@ char* appendJsonEscapedValue(char* json, const char* key, const char* value) {
     char* fragment =
         stringUtility::formatString("%s\"%s\":\"%s\"", jsonNeedsComma(json) ? "," : "", key, escaped);
     free(escaped);
-    return appendJsonString(json, fragment);
+    char* result = appendJsonString(json, fragment);
+    free(fragment);
+    return result;
 }
 
 // The Xbox _vsnprintf mishandles the "ll" length modifier (%lld/%llu): it consumes only 32 bits of
@@ -89,13 +98,17 @@ char* appendJsonNumber(char* json, const char* key, int64_t value) {
     char* fragment = stringUtility::formatString(
         "%s\"%s\":%s%s", jsonNeedsComma(json) ? "," : "", key, value < 0 ? "-" : "", digits);
     free(digits);
-    return appendJsonString(json, fragment);
+    char* result = appendJsonString(json, fragment);
+    free(fragment);
+    return result;
 }
 
 char* appendJsonBool(char* json, const char* key, bool value) {
     char* fragment = stringUtility::formatString(
         "%s\"%s\":%s", jsonNeedsComma(json) ? "," : "", key, value ? "true" : "false");
-    return appendJsonString(json, fragment);
+    char* result = appendJsonString(json, fragment);
+    free(fragment);
+    return result;
 }
 
 char* getAutoBootLabel() {
