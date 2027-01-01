@@ -19,7 +19,8 @@ void network::init() {
         xnsp.cfgEnetReceiveQueueLength = 16;
         xnsp.cfgIpFragMaxSimultaneous = 16;
         xnsp.cfgIpFragMaxPacketDiv256 = 32;
-        xnsp.cfgSockMaxSockets = 64;
+        // Closed connections hold a socket for a while. 255 is the most the field holds
+        xnsp.cfgSockMaxSockets = 255;
 
         xnsp.cfgSockDefaultRecvBufsizeInK = RECV_SOCKET_BUFFER_SIZE_IN_K;
         xnsp.cfgSockDefaultSendBufsizeInK = SEND_SOCKET_BUFFER_SIZE_IN_K;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xboxinternals.h"
+#include "fileDownload.h"
 #include "fileUpload.h"
 #include "pointerVector.h"
 #include "utils.h"
@@ -52,6 +53,7 @@ typedef struct HttpClientSocket {
     utils::dataContainer* dataOut;
     uint32_t totalSent;
     fileUpload* upload;
+    fileDownload* download;
 
     HttpClientSocket() {
         socket = 0;
@@ -63,6 +65,7 @@ typedef struct HttpClientSocket {
         dataOut = NULL;
         totalSent = 0;
         upload = NULL;
+        download = NULL;
     }
 
     ~HttpClientSocket() {
@@ -70,6 +73,7 @@ typedef struct HttpClientSocket {
         delete (this->dataIn);
         delete (this->dataOut);
         delete (this->upload);
+        delete (this->download);
     }
 
 } HttpClientSocket;
@@ -80,6 +84,8 @@ typedef utils::dataContainer* (*HttpOnPostCallback)(
 typedef void (*HttpOnResponseSentCallback)();
 // Returns the file to stream an upload to, or NULL to buffer the request
 typedef char* (*HttpOnUploadCallback)(const char* path, const char* query);
+// Returns the file to send as a download, or NULL to handle the request normally
+typedef char* (*HttpOnDownloadCallback)(const char* path, const char* query);
 
 class httpServer {
   public:
@@ -94,6 +100,7 @@ class httpServer {
     static void registerOnResponseSentCallback(HttpOnResponseSentCallback callback);
     static void removeOnResponseSentCallback();
     static void registerOnUploadCallback(HttpOnUploadCallback callback);
+    static void registerOnDownloadCallback(HttpOnDownloadCallback callback);
     static char* getMimeType(const char* extension);
 
   private:
@@ -102,6 +109,7 @@ class httpServer {
     static void refresh();
     static bool beginUpload(HttpClientSocket* client);
     static void receiveUpload(HttpClientSocket* client);
+    static bool beginDownload(HttpClientSocket* client);
     static char* getLine(utils::dataContainer* input, uint32_t& index);
     static pointerVector<char*>* getHeaders(utils::dataContainer* input, uint32_t& index);
     static pointerVector<char*>* getHeaderValueParts(pointerVector<char*>* headers, const char* header);
