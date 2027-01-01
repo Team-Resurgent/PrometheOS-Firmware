@@ -295,8 +295,9 @@ bool tryGetHighestFreeSlot(const uint8_t* slotMap, uint8_t slotCount, uint8_t sl
 }
 
 // Swaps a single bank up into free flash. Only one bank is ever in ram at a time, and it
-// is the same read/erase/write a normal flash of that bank would do.
-void moveBank(uint8_t sourceId, uint8_t destId, uint8_t slots) {
+// is the same read/erase/write a normal flash of that bank would do. If the copy does not
+// verify the bank list is left alone, so it still points at the original.
+bool moveBank(uint8_t sourceId, uint8_t destId, uint8_t slots) {
     uint8_t sourceBank = context::getModchip()->getBankFromIdAndSlots(sourceId, slots);
     uint8_t destBank = context::getModchip()->getBankFromIdAndSlots(destId, slots);
 
@@ -309,16 +310,22 @@ void moveBank(uint8_t sourceId, uint8_t destId, uint8_t slots) {
     }
     delete (bankData);
 
+    if (!verified) {
+        utils::debugPrint("Failed to move bank %i to %i\n", sourceId, destId);
+        return false;
+    }
+
     memcpy(&slotEntry(mSettingsShadow, destId), &slotEntry(mSettingsShadow, sourceId), sizeof(bankInfo));
     memset(&slotEntry(mSettingsShadow, sourceId), 0, sizeof(bankInfo));
     settingsManager::saveSettings();
 
     utils::debugPrint("Moved bank %i to %i (%i slots)\n", sourceId, destId, slots);
+    return true;
 }
 
 } // namespace
 
-void settingsManager::optimizeBanks(uint8_t slotsNeeded) {
+bool settingsManager::optimizeBanks(uint8_t slotsNeeded) {
     uint8_t slotCount = (uint8_t)context::getModchip()->getSlotCount();
     if (slotCount > MAX_SLOTS) {
         slotCount = MAX_SLOTS;
@@ -329,19 +336,19 @@ void settingsManager::optimizeBanks(uint8_t slotsNeeded) {
     // slot already fits, tryGetFreeBank below returns before anything is moved.
     if (slotsNeeded < 1 || slotsNeeded > slotCount) {
         utils::debugPrint("No need to optimize for %i slot(s)\n", slotsNeeded);
-        return;
+        return true;
     }
 
     if (getFreeSlots() < slotsNeeded) {
         utils::debugPrint("Not enough free slots to be worth optimizing\n");
-        return;
+        return true;
     }
 
     // Only shuffle anything about if the bank we are flashing does not already fit.
     uint8_t bankId = 0;
     if (tryGetFreeBank(slotsNeeded, bankId) == true) {
         utils::debugPrint("Already have room for %i slot(s) at bank %i\n", slotsNeeded, bankId);
-        return;
+        return true;
     }
 
     // Shuffle banks up towards the top of flash, 256K first then 512K then 1024K, so the
@@ -373,19 +380,22 @@ void settingsManager::optimizeBanks(uint8_t slotsNeeded) {
                     continue;
                 }
 
-                moveBank(bank, destId, slots);
+                if (!moveBank(bank, destId, slots)) {
+                    return false;
+                }
                 moved = true;
 
                 // Stop the moment the bank we are flashing has somewhere to live, so we
                 // never wear the flash out tidying up space nothing has asked for.
                 if (tryGetFreeBank(slotsNeeded, bankId) == true) {
-                    return;
+                    return true;
                 }
             }
         }
     }
 
     utils::debugPrint("Unable to make room for %i slots\n", slotsNeeded);
+    return true;
 }
 
 bool settingsManager::tryGetLastUsedBank(uint8_t slotsNeeded, uint8_t& bankId) {
@@ -465,7 +475,9 @@ bool settingsManager::tryPrepareBank(utils::dataContainer* image, uint8_t& bankI
         return false;
     }
 
-    optimizeBanks(imageSlots);
+    if (!optimizeBanks(imageSlots)) {
+        return false;
+    }
     if (tryGetFreeBank(imageSlots, bankId) == true) {
         flashData = image;
         return true;
@@ -479,7 +491,9 @@ bool settingsManager::tryPrepareBank(utils::dataContainer* image, uint8_t& bankI
         if (context::getModchip()->isValidBankSize(slots << 18) == false) {
             continue;
         }
-        optimizeBanks((uint8_t)slots);
+        if (!optimizeBanks((uint8_t)slots)) {
+            return false;
+        }
         if (tryGetFreeBank((uint8_t)slots, bankId) == false) {
             continue;
         }
