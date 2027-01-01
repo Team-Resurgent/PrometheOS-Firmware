@@ -196,9 +196,12 @@ bool WINAPI ftpServer::connectionThread(uint64_t sCmd) {
 
     // Command processing loop
     while (mStopRequested == false) {
-        const int result = socketUtility::getReadStatus(sCmd);
+        // Waits in select, so a command is handled as soon as it arrives
+        const int result = socketUtility::getReadStatus(sCmd, 100);
         if (result != 1) {
-            Sleep(50);
+            if (result == SOCKET_ERROR) {
+                Sleep(50);
+            }
             continue;
         }
 

@@ -32,6 +32,6 @@ class socketUtility {
     static int getAvailableDataSize(const uint64_t socket);
     static int receiveSocketData(uint64_t socket, char* buffer, int size);
     static int sendSocketData(uint64_t socket, const char* buffer, int size);
-    static int getReadStatus(const uint64_t socket);
+    static int getReadStatus(const uint64_t socket, uint32_t timeoutMs = 0);
     static int endBrokerSocket(uint64_t socket);
 };

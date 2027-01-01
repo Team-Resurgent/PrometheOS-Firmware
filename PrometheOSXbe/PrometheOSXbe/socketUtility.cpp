@@ -224,11 +224,11 @@ int socketUtility::sendSocketData(const uint64_t socket, const char* buffer, con
     return bytes_sent;
 }
 
-int socketUtility::getReadStatus(const uint64_t socket) {
-    static const timeval instantSpeedPlease = {0, 0};
+int socketUtility::getReadStatus(const uint64_t socket, uint32_t timeoutMs) {
+    const timeval timeout = {(long)(timeoutMs / 1000), (long)((timeoutMs % 1000) * 1000)};
     fd_set a = {1, {(SOCKET)socket}};
 
-    int result = select(0, &a, 0, 0, &instantSpeedPlease);
+    int result = select(0, &a, 0, 0, &timeout);
     if (result == SOCKET_ERROR) {
         result = WSAGetLastError();
     }
