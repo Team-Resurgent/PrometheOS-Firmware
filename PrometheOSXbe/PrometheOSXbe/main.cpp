@@ -215,7 +215,7 @@ utils::dataContainer* onGetCallback(const char* path, const char* query) {
             }
         }
 
-        bool deleted = isDirectory ? fileSystem::directoryDelete(decodedPath, false)
+        bool deleted = isDirectory ? fileSystem::directoryDelete(decodedPath, true)
                                    : fileSystem::fileDelete(decodedPath);
         free(decodedPath);
         if (deleted == false) {
