@@ -579,28 +579,27 @@ utils::dataContainer* onPostCallback(const char* path, const char* query, pointe
         mApiAction = apiActionReboot;
         return httpServer::generateResponse(200, "OK");
     } else if (isTools == false && stringUtility::equals(path, "\\api\\uploadfile", true)) {
-        if (formParts->count() != 1) {
-            return httpServer::generateResponse(400, "Expected file upload.");
-        }
-
-        char* decodedPath = webApi::urlDecode(query);
-        if (webApi::isAllowedPath(decodedPath) == false) {
-            free(decodedPath);
-            return httpServer::generateResponse(403, "Path not allowed.");
-        }
-
-        FormPart* formPart = formParts->get(0);
-        uint32_t bytesWritten = 0;
-        bool ok = fileSystem::fileWrite(decodedPath, formPart->body->data, formPart->body->size, bytesWritten)
-            && bytesWritten == formPart->body->size;
-        free(decodedPath);
-        if (ok == false) {
-            return httpServer::generateResponse(500, "Upload failed.");
-        }
-        return httpServer::generateResponse(200, "OK");
+        // Allowed paths are streamed, see onUploadCallback
+        return httpServer::generateResponse(403, "Path not allowed.");
     }
 
     return httpServer::generateResponse(404, "Not Found");
+}
+
+char* onUploadCallback(const char* path, const char* query) {
+#ifdef TOOLS
+    return NULL;
+#else
+    if (!stringUtility::equals(path, "\\api\\uploadfile", true)) {
+        return NULL;
+    }
+    char* filePath = webApi::urlDecode(query);
+    if (!webApi::isAllowedPath(filePath)) {
+        free(filePath);
+        return NULL;
+    }
+    return filePath;
+#endif
 }
 
 void onResponseSentCallback() {
@@ -1031,6 +1030,7 @@ void __cdecl main() {
     httpServer::registerOnGetCallback(onGetCallback);
     httpServer::registerOnPostCallback(onPostCallback);
     httpServer::registerOnResponseSentCallback(onResponseSentCallback);
+    httpServer::registerOnUploadCallback(onUploadCallback);
 
     if (deviceCreated == false) {
         network::init();

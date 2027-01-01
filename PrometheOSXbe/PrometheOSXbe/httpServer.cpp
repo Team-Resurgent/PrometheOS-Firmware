@@ -14,11 +14,16 @@ int m_iXferPort;
 uint64_t passive_socket;
 bool mStopRequested;
 bool mRxTxData;
+bool mUploading;
 HANDLE mListenThreadHandle;
+
+const uint32_t uploadPassMax = 256 * 1024;
+char mUploadBuffer[64 * 1024];
 
 HttpOnGetCallback mOnGetCallback;
 HttpOnPostCallback mOnPostCallback;
 HttpOnResponseSentCallback mOnResponseSentCallback;
+HttpOnUploadCallback mOnUploadCallback;
 
 // Sizes here come from the network, so unlike the dataContainer constructors this returns NULL on failure
 utils::dataContainer* tryCreateContainer(const char* source, uint32_t size, uint32_t copySize) {
@@ -44,7 +49,7 @@ utils::dataContainer* tryCreateContainer(const char* source, uint32_t size, uint
 bool WINAPI httpServer::listenThread(LPVOID lParam) {
     while (mStopRequested == false) {
         refresh();
-        if(!mRxTxData) Sleep(50);
+        if (!mRxTxData) Sleep(mUploading ? 1 : 50);
     }
 
     if (mListenSocket != INVALID_SOCKET) {
@@ -92,6 +97,10 @@ void httpServer::removeOnResponseSentCallback() {
     mOnResponseSentCallback = NULL;
 }
 
+void httpServer::registerOnUploadCallback(HttpOnUploadCallback callback) {
+    mOnUploadCallback = callback;
+}
+
 utils::dataContainer* httpServer::generateResponse(const int errorCode, const char* message) {
     utils::debugPrint("Response: %s\n", message);
     utils::dataContainer* dataContainer = new utils::dataContainer();
@@ -112,6 +121,7 @@ utils::dataContainer* httpServer::redirect() {
 void httpServer::init() {
     mStopRequested = false;
     mRxTxData = false;
+    mUploading = false;
 
     mListenThreadHandle = NULL;
 
@@ -201,6 +211,67 @@ cleanup:
     return result;
 }
 
+// True if the request is an upload to stream, or one that already failed
+bool httpServer::beginUpload(HttpClientSocket* client) {
+    if (mOnUploadCallback == NULL || client->contentLength == 0 ||
+        !stringUtility::equals(client->requestBody->verb, "POST", false)) {
+        return false;
+    }
+
+    char* path = mOnUploadCallback(client->requestBody->path, client->requestBody->query);
+    if (path == NULL) {
+        return false;
+    }
+
+    pointerVector<char*>* typeParts = getHeaderValueParts(client->requestBody->headers, "Content-Type:");
+    char* boundary = NULL;
+    if (typeParts->count() == 2 && stringUtility::equals(typeParts->get(0), "multipart/form-data", false)) {
+        boundary = stringUtility::splitAfter(typeParts->get(1), "boundary=");
+    }
+
+    if (boundary == NULL || strlen(boundary) == 0) {
+        client->dataOut = generateResponse(400, "Invalid Content-Type, expected 'multipart/form-data'");
+    } else {
+        client->upload = new fileUpload(path, boundary);
+        if (!client->upload->isOpen()) {
+            delete (client->upload);
+            client->upload = NULL;
+            client->dataOut = generateResponse(500, "Upload failed.");
+        }
+    }
+
+    delete (typeParts);
+    free(boundary);
+    free(path);
+    return true;
+}
+
+// Drains the socket up to a limit, so other clients still get a turn
+void httpServer::receiveUpload(HttpClientSocket* client) {
+    uint32_t taken = 0;
+    while (taken < uploadPassMax && (uint32_t)client->totalReceived < client->contentLength) {
+        int size = socketUtility::getAvailableDataSize(client->socket);
+        if (size <= 0) {
+            break;
+        }
+        if (size > (int)sizeof(mUploadBuffer)) {
+            size = sizeof(mUploadBuffer);
+        }
+        const uint32_t remaining = client->contentLength - client->totalReceived;
+        if ((uint32_t)size > remaining) {
+            size = (int)remaining;
+        }
+
+        const int received = socketUtility::receiveSocketData(client->socket, mUploadBuffer, size);
+        if (received <= 0) {
+            break;
+        }
+        client->upload->feed(mUploadBuffer, received);
+        client->totalReceived += received;
+        taken += received;
+    }
+}
+
 void httpServer::refresh() {
     int listenStatus = socketUtility::getReadStatus(mListenSocket);
     if (listenStatus == SOCKET_ERROR) {
@@ -233,6 +304,9 @@ void httpServer::refresh() {
         if (ioctlsocket((SOCKET)clientSocket->socket, FIONBIO, &nonBlocking) == SOCKET_ERROR) {
             utils::debugPrint("Error: IO control client socket non-blocking failed: %i\n", WSAGetLastError());
         }
+
+        int receiveBufferSize = sizeof(mUploadBuffer);
+        setsockopt((SOCKET)clientSocket->socket, SOL_SOCKET, SO_RCVBUF, (char*)&receiveBufferSize, sizeof(int));
 
         mClientSockets->add(clientSocket);
         utils::debugPrint("Connected client: %i\n", (int)mClientSockets->count());
@@ -308,7 +382,16 @@ void httpServer::refresh() {
                         }
                     }
 
-                    if (current_client->contentLength > 0) {
+                    if (current_client->dataOut == NULL && beginUpload(current_client)) {
+                        if (current_client->upload != NULL) {
+                            uint32_t size = available_data_size - index;
+                            if (size > current_client->contentLength) {
+                                size = current_client->contentLength;
+                            }
+                            current_client->upload->feed(dataContainer->data + index, size);
+                            current_client->totalReceived = size;
+                        }
+                    } else if (current_client->contentLength > 0) {
                         // Never take more than the declared length, the body buffer is sized from it
                         uint32_t bytesToCopy = available_data_size - index;
                         if (bytesToCopy > current_client->contentLength) {
@@ -325,6 +408,8 @@ void httpServer::refresh() {
 
                     delete (dataContainer);
                     delete (contentLengthParts);
+                } else if (current_client->upload != NULL) {
+                    receiveUpload(current_client);
                 } else {
                     uint32_t used = current_client->totalReceived;
                     uint32_t remaining = current_client->dataIn == NULL ? 0 : current_client->contentLength - used;
@@ -351,6 +436,11 @@ void httpServer::refresh() {
         }
     }
 
+    mUploading = false;
+    for (unsigned int i = 0; i < mClientSockets->count(); ++i) {
+        mUploading = mUploading || mClientSockets->get(i)->upload != NULL;
+    }
+
     // Build responses for ready clients
 
     for (unsigned int i = 0; i < mClientSockets->count(); ++i) {
@@ -362,7 +452,13 @@ void httpServer::refresh() {
 
         if (current_client->requestBody != NULL && current_client->totalReceived == current_client->contentLength &&
             current_client->dataOut == NULL) {
-            if (stringUtility::equals(current_client->requestBody->verb, "GET", false)) {
+            if (current_client->upload != NULL) {
+                current_client->dataOut = current_client->upload->finish() ? generateResponse(200, "OK")
+                                                                          : generateResponse(500, "Upload failed.");
+                delete (current_client->upload);
+                current_client->upload = NULL;
+                mRxTxData = true;
+            } else if (stringUtility::equals(current_client->requestBody->verb, "GET", false)) {
                 current_client->dataOut = processGet(current_client->requestBody);
                 mRxTxData = true;
             } else if (stringUtility::equals(current_client->requestBody->verb, "POST", false)) {
