@@ -1,18 +1,12 @@
 #pragma once
 
-#include "displayDriver.h"
+#include "displaySPI2PAR.h"
 
-class displaySPI2PARModxo : displayDriver {
+class displaySPI2PARModxo : displaySPI2PAR {
   public:
     static displayDriver* getInstance();
-    bool isSpi2Par();
-    char* getModel();
-    void init();
-    void printMessage(const char* message);
-    void setCursorPosition(uint8_t row, uint8_t col);
-    void getSupport(bool& lcdInfo, bool& backlight, bool& contrast);
-    void setBacklight(uint8_t backlight);
-    void setContrast(uint8_t contrast);
-    uint8_t getI2cAddressCount();
-    uint8_t getI2cAddress(uint8_t index);
+
+  protected:
+    void begin();
+    void writeValue(uint8_t value);
 };

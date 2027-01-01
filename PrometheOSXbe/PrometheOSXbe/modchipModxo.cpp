@@ -265,47 +265,6 @@ uint8_t modchipModxo::getBankFromIdAndSlots(uint8_t id, uint8_t slots) {
     return (tempSlots << 6) | tempId;
 }
 
-utils::dataContainer* modchipModxo::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(MODXO_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipModxo::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 4096;
-    }
-
-    setBank(MODXO_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
 void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
     setBank(bank);
 
@@ -352,42 +311,6 @@ void modchipModxo::writeBank(uint8_t bank, utils::dataContainer* dataContainer, 
 #endif
 }
 
-bool modchipModxo::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(MODXO_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-    return ok;
-}
-
 uint8_t modchipModxo::getFlashBankCount(bool recovery) {
     uint8_t size = inputByte(MODXO_REGISTER_SIZE);
     return recovery ? 0 : size;
@@ -399,20 +322,6 @@ uint8_t modchipModxo::getFlashBank(bool recovery, uint8_t bank) {
 
 bankType modchipModxo::getFlashBankType(bool recovery, uint8_t bank) {
     return recovery ? bankTypeUser : (bank == 0 ? bankTypeSystem : bankTypeUser);
-}
-
-utils::dataContainer* modchipModxo::readFlash(bool recovery) {
-    uint32_t flashsize = getFlashSize(recovery);
-    utils::dataContainer* result = new utils::dataContainer(flashsize);
-    uint8_t banks = getFlashBankCount(recovery);
-    for (uint8_t i = 0; i < banks; i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
 }
 
 #define IO_LONG_REG_PORT 0x2888
@@ -497,26 +406,6 @@ void modchipModxo::launchRecovery(bool safeMode) {
 
 #ifndef TOOLS
 
-void modchipModxo::loadSettings(settingsState& settings) {
-    setBank(MODXO_SETTINGS_BANK);
-
-    setLedColor(LED_COLOR_WHITE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    memcpy(&settings, (void*)&lpcMemMap[MODXO_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
-
-    setBank(MODXO_BANK_BOOTLOADER);
-
-    if (checksum != settings.checksum) {
-        settingsManager::initSettings();
-        settingsManager::saveSettings();
-    }
-
-    setLedColor(settingsManager::getLedColor());
-}
-
 void modchipModxo::saveSettings(settingsState& settings) {
     setBank(MODXO_SETTINGS_BANK);
 
@@ -560,172 +449,24 @@ void modchipModxo::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipModxo::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780Modxo);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXModxo);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantSPI2PARModxo);
-        }
-	}
-	if (lcdMode == 3) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantPythiaModxo);
-        }
-    }
-    if (lcdMode == 4) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipModxo::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    supportInfo info;
-    info.supportsLed = true;
-    info.supportsLcd = true;
+const displayVariant kLcdModels1[] = {displayVariantHD44780Modxo, displayVariantLCDXXXXModxo};
+const displayVariant kLcdModels2[] = {displayVariantSPI2PARModxo};
+const displayVariant kLcdModels3[] = {displayVariantPythiaModxo};
+const displayVariant kLcdModels4[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"Legacy I2C", 2, kLcdModels1},
+    {"Legacy SPI2PAR", 1, kLcdModels2},
+    {"Expansion", 1, kLcdModels3},
+    {"SMBUS", 2, kLcdModels4},
+};
+const lcdConfig kLcdConfig = {true, true, false, 5, kLcdModes};
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
+} // namespace
 
-    info.supportsRecovery = false;
-    return info;
-}
-
-uint8_t modchipModxo::getLcdModeCount() {
-    return 5;
-}
-
-char* modchipModxo::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("Legacy I2C");
-    } else if (lcdMode == 2) {
-        return strdup("Legacy SPI2PAR");
-	} else if (lcdMode == 3) {
-        return strdup("Expansion");
-    } else if (lcdMode == 4) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipModxo::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 2;
-    } else if (lcdMode == 2) {
-        return 1;
-    } else if (lcdMode == 3) {
-        return 1;
-    } else if (lcdMode == 4) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipModxo::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipModxo::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipModxo::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipModxo::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-}
-
-void modchipModxo::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-}
-
-void modchipModxo::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-}
-
-void modchipModxo::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-}
-
-void modchipModxo::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
+const lcdConfig& modchipModxo::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private
@@ -754,6 +495,22 @@ bool modchipModxo::isSettingsMemOffset(uint32_t memOffset) {
     }
     return false;
 }
+
+uint8_t modchipModxo::bootloaderBank() {
+    return MODXO_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipModxo::settingsBank() {
+    return MODXO_SETTINGS_BANK;
+}
+
+uint32_t modchipModxo::settingsOffset() {
+    return MODXO_SETTINGS_OFFSET;
+}
+
+#endif
 
 bool modchipModxo::sectorErase(uint32_t offset) {
     if (isProtectedMemOffset(offset)) {

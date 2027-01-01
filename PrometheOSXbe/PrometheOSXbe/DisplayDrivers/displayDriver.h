@@ -25,6 +25,11 @@ class displayDriver {
     void setSpiValue(uint8_t spi);
     uint8_t getSpiValue();
 
+  protected:
+    // The 16 I2C addresses a PCF8574/PCF8574A LCD backpack can have (user picks one in the LCD settings).
+    static uint8_t backpackAddressCount();
+    static uint8_t backpackAddress(uint8_t index);
+
   private:
     uint8_t mAddress;
     uint8_t mBank;

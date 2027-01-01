@@ -1,13 +1,13 @@
 #pragma once
 
-#include "modchip.h"
+#include "modchipFlash.h"
 #include "xboxinternals.h"
 
 #ifndef TOOLS
 #include "settingsManager.h"
 #endif
 
-class modchipXenium : public modchip {
+class modchipXenium : public modchipFlash {
   public:
     // flashMb is 2, 4 or 8: the 4MB OpenXenium layout has 12 slots, the 8MB one 28. See detect4mb() / detect8mb().
     modchipXenium(uint8_t flashMb);
@@ -34,15 +34,10 @@ class modchipXenium : public modchip {
     uint32_t getBankStartOffset(uint8_t bank);
     uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots);
     bool isValidSlot(uint8_t id, uint8_t slots);
-    utils::dataContainer* readBank(uint8_t bank, bool is_backup = false);
-    void eraseBank(uint8_t bank, bool isUpdate);
-    void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
-    bool verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
 
     uint8_t getFlashBankCount(bool recovery);
     uint8_t getFlashBank(bool recovery, uint8_t bank);
     bankType getFlashBankType(bool recovery, uint8_t bank);
-    utils::dataContainer* readFlash(bool recovery);
 
     uint8_t getFlashManufacturerId();
     uint8_t getFlashDeviceId();
@@ -58,20 +53,23 @@ class modchipXenium : public modchip {
     void saveSettings(settingsState& settings);
 #endif
 
-    displayDriver* getDisplayDriver(bool current);
-    supportInfo getSupportInfo(bool current);
-    uint8_t getLcdModeCount();
-    char* getLcdModeString(uint8_t lcdMode);
-    uint8_t getLcdModelCount(bool current);
-    char* getLcdModelString(bool current, uint8_t lcdModel);
-    uint8_t getLcdAddressCount(bool current);
-    char* getLcdAddressString(bool current, uint8_t lcdAddress);
-
-    void lcdSetCursorPosition(uint8_t row, uint8_t col);
-    void lcdInit();
-    void lcdPrintMessage(const char* message);
-    void lcdSetBacklight(uint8_t value);
-    void lcdSetContrast(uint8_t value);
+  protected:
+    uint8_t bootloaderBank();
+    uint32_t eraseStep() {
+        return 8192;
+    }
+    bool programByte(volatile uint8_t* lpcMemMap, uint32_t i, uint8_t value);
+#ifndef TOOLS
+    uint8_t settingsBank();
+    uint32_t settingsOffset();
+#endif
+    const lcdConfig& getLcdConfig();
+    void lcdLock() {
+        EnterCriticalSection(&mMutex);
+    }
+    void lcdUnlock() {
+        LeaveCriticalSection(&mMutex);
+    }
 
   private:
     void setBank(uint8_t bank);

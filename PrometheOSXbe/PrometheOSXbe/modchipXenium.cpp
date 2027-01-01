@@ -327,120 +327,6 @@ bool modchipXenium::isValidSlot(uint8_t id, uint8_t slots) {
     return getBankFromIdAndSlots(id, slots) != 0;
 }
 
-utils::dataContainer* modchipXenium::readBank(uint8_t bank, bool is_backup) {
-    setBank(bank);
-    uint32_t bankSize = getBankSize(bank);
-    utils::dataContainer* dataContainer = new utils::dataContainer(bankSize);
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-    memcpy(dataContainer->data, (void*)&lpcMemMap[0], bankSize);
-    setBank(XENIUM_BANK_BOOTLOADER);
-    return dataContainer;
-}
-
-void modchipXenium::eraseBank(uint8_t bank, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_AMBER);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-    uint32_t bankSize = getBankSize(bank);
-
-    uint32_t offset = 0;
-    while (offset < bankSize) {
-        uint32_t currentOffset = memOffset + startOffset + offset;
-        if (!(isUpdate && isSettingsMemOffset(currentOffset)) && isEraseMemOffset(currentOffset) && !isUnchanged(offset)) {
-            if (!sectorErase(offset)) {
-                break;
-            }
-        }
-        offset += 8192;
-    }
-
-    setBank(XENIUM_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-void modchipXenium::writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    setLedColor(LED_COLOR_BLUE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)(LPC_MEMORY_BASE + getBankStartOffset(bank));
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if (isUnchanged(i)) {
-            continue;
-        }
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        uint8_t value = (uint8_t)dataContainer->data[i];
-        lpcMemMap[0xAAAA] = 0xAA;
-        lpcMemMap[0x5555] = 0x55;
-        lpcMemMap[0xAAAA] = 0xA0;
-        lpcMemMap[i] = value;
-        if (!flashWait::programmed(&lpcMemMap[i], value)) {
-            break;
-        }
-    }
-    lpcMemMap[0] = 0xf0;
-
-    setBank(XENIUM_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-}
-
-bool modchipXenium::verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate) {
-    setBank(bank);
-
-    utils::dataContainer* writtenData = readBank(bank, false);
-
-    setLedColor(LED_COLOR_PURPLE);
-
-    volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
-
-    uint32_t memOffset = getBankMemOffset(bank);
-    uint32_t startOffset = getBankStartOffset(bank);
-
-    bool ok = true;
-    for (uint32_t i = 0; i < dataContainer->size; i++) {
-        if ((isUpdate && isSettingsMemOffset(memOffset + startOffset + i)) || isProtectedMemOffset(memOffset + startOffset + i) == true) {
-            continue;
-        }
-        if (writtenData->data[i] == dataContainer->data[i]) {
-            continue;
-        }
-        ok = false;
-        break;
-    }
-
-    delete (writtenData);
-
-    setBank(XENIUM_BANK_BOOTLOADER);
-
-#ifndef TOOLS
-    setLedColor(settingsManager::getLedColor());
-#else
-    setLedColor(LED_COLOR_GREEN);
-#endif
-    return ok;
-}
-
 uint8_t modchipXenium::getFlashBankCount(bool recovery) {
     return recovery ? 0 : (mIs8mb ? 13 : mIs4mb ? 9 : 7);
 }
@@ -481,18 +367,6 @@ bankType modchipXenium::getFlashBankType(bool recovery, uint8_t bank) {
         bankTypeUser,
     };
     return recovery ? bankTypeUser : banks[bank];
-}
-
-utils::dataContainer* modchipXenium::readFlash(bool recovery) {
-    utils::dataContainer* result = new utils::dataContainer(getFlashSize(recovery));
-    for (uint8_t i = 0; i < getFlashBankCount(recovery); i++) {
-        uint8_t bank = getFlashBank(recovery, i);
-        uint32_t memOffset = getBankMemOffset(bank);
-        utils::dataContainer* bankData = readBank(bank, false);
-        memcpy(result->data + memOffset, bankData->data, bankData->size);
-        delete (bankData);
-    }
-    return result;
 }
 
 namespace {
@@ -591,12 +465,7 @@ void modchipXenium::saveSettings(settingsState& settings) {
 
     setLedColor(LED_COLOR_BLUE);
     for (uint32_t i = 0; i < settingsData->size; i++) {
-        uint8_t value = (uint8_t)settingsData->data[i];
-        lpcMemMap[0xAAAA] = 0xAA;
-        lpcMemMap[0x5555] = 0x55;
-        lpcMemMap[0xAAAA] = 0xA0;
-        lpcMemMap[XENIUM_SETTINGS_OFFSET + i] = value;
-        if (!flashWait::programmed(&lpcMemMap[XENIUM_SETTINGS_OFFSET + i], value)) {
+        if (!programByte(lpcMemMap, XENIUM_SETTINGS_OFFSET + i, (uint8_t)settingsData->data[i])) {
             break;
         }
     }
@@ -611,162 +480,20 @@ void modchipXenium::saveSettings(settingsState& settings) {
 
 #endif
 
-displayDriver* modchipXenium::getDisplayDriver(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    uint8_t lcdModel = settingsManager::getLcdModel(current);
-    if (lcdMode == 1) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantSPI2PARXenium);
-        }
-    }
-    if (lcdMode == 2) {
-        if (lcdModel == 0) {
-            return displayFactory::getDisplay(displayVariantHD44780LPC);
-        }
-        if (lcdModel == 1) {
-            return displayFactory::getDisplay(displayVariantLCDXXXXLPC);
-        }
-    }
-    return NULL;
-}
+namespace {
 
-supportInfo modchipXenium::getSupportInfo(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    supportInfo info;
-    info.supportsLed = true;
-    info.supportsLcd = true;
+const displayVariant kLcdModels1[] = {displayVariantSPI2PARXenium};
+const displayVariant kLcdModels2[] = {displayVariantHD44780LPC, displayVariantLCDXXXXLPC};
+const lcdModeDef kLcdModes[] = {
+    {"SPI2PAR", 1, kLcdModels1},
+    {"SMBUS", 2, kLcdModels2},
+};
+const lcdConfig kLcdConfig = {true, true, false, 3, kLcdModes};
 
-    bool lcdInfo = false;
-    bool backlight = false;
-    bool contrast = false;
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver != NULL) {
-        driver->getSupport(lcdInfo, backlight, contrast);
-    }
-    info.supportsLcdInfo = lcdInfo;
-    info.supportsLcdBacklight = backlight;
-    info.supportsLcdContrast = contrast;
+} // namespace
 
-    info.supportsRecovery = false;
-    return info;
-}
-
-uint8_t modchipXenium::getLcdModeCount() {
-    return 3;
-}
-
-char* modchipXenium::getLcdModeString(uint8_t lcdMode) {
-    if (lcdMode == 1) {
-        return strdup("SPI2PAR");
-    }
-    if (lcdMode == 2) {
-        return strdup("SMBUS");
-    }
-    return strdup("Disabled");
-}
-
-uint8_t modchipXenium::getLcdModelCount(bool current) {
-    uint8_t lcdMode = settingsManager::getLcdMode(current);
-    if (lcdMode == 1) {
-        return 1;
-    }
-    if (lcdMode == 2) {
-        return 2;
-    }
-    return 0;
-}
-
-char* modchipXenium::getLcdModelString(bool current, uint8_t lcdModel) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    return driver->getModel();
-}
-
-uint8_t modchipXenium::getLcdAddressCount(bool current) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return 0;
-    }
-    return driver->getI2cAddressCount();
-}
-
-char* modchipXenium::getLcdAddressString(bool current, uint8_t lcdAddress) {
-    displayDriver* driver = getDisplayDriver(current);
-    if (driver == NULL) {
-        return strdup("");
-    }
-    uint8_t address = driver->getI2cAddress(lcdAddress);
-    char* result = stringUtility::formatString("0x%2X", address);
-    return result;
-}
-
-void modchipXenium::lcdSetCursorPosition(uint8_t row, uint8_t col) {
-    if (row > 3) {
-        row = 3;
-    }
-    if (col > 19) {
-        col = 19;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setCursorPosition(row, col);
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdInit() {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->init();
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdPrintMessage(const char* message) {
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->printMessage(message);
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdSetBacklight(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setBacklight(value);
-    LeaveCriticalSection(&mMutex);
-}
-
-void modchipXenium::lcdSetContrast(uint8_t value) {
-    if (value > 100) {
-        value = 100;
-    }
-    displayDriver* driver = getDisplayDriver(true);
-    if (driver == NULL) {
-        return;
-    }
-    EnterCriticalSection(&mMutex);
-    driver->setAddress(settingsManager::getLcdAddress(true));
-    driver->setContrast(value);
-    LeaveCriticalSection(&mMutex);
+const lcdConfig& modchipXenium::getLcdConfig() {
+    return kLcdConfig;
 }
 
 // Private
@@ -948,6 +675,30 @@ bool modchipXenium::detect8mbFlash() {
     bool result = manuf == 0xC2 && devid == 0xC9; // Macronix MX29LV640DT / ET
     utils::debugPrint("Xenium flash id %02X:%02X, 8MB top boot %s\n", manuf, devid, result ? "yes" : "no");
     return result;
+}
+
+uint8_t modchipXenium::bootloaderBank() {
+    return XENIUM_BANK_BOOTLOADER;
+}
+
+#ifndef TOOLS
+
+uint8_t modchipXenium::settingsBank() {
+    return XENIUM_SETTINGS_BANK;
+}
+
+uint32_t modchipXenium::settingsOffset() {
+    return XENIUM_SETTINGS_OFFSET;
+}
+
+#endif
+
+bool modchipXenium::programByte(volatile uint8_t* lpcMemMap, uint32_t i, uint8_t value) {
+    lpcMemMap[0xAAAA] = 0xAA;
+    lpcMemMap[0x5555] = 0x55;
+    lpcMemMap[0xAAAA] = 0xA0;
+    lpcMemMap[i] = value;
+    return flashWait::programmed(&lpcMemMap[i], value);
 }
 
 bool modchipXenium::sectorErase(uint32_t offset) {

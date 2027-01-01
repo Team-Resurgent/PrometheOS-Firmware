@@ -90,11 +90,9 @@ void displayHD44780LPC::setContrast(uint8_t contrast) {
 }
 
 uint8_t displayHD44780LPC::getI2cAddressCount() {
-    return 16;
+    return backpackAddressCount();
 }
 
 uint8_t displayHD44780LPC::getI2cAddress(uint8_t index) {
-    int lcdAddressArray[] = {
-        0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
-    return lcdAddressArray[index];
+    return backpackAddress(index);
 }

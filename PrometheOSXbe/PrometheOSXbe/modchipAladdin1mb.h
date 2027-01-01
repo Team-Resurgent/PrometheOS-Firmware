@@ -1,10 +1,10 @@
 #pragma once
 
-#include "modchip.h"
+#include "modchipFlash.h"
 #include "xboxinternals.h"
 #include "settingsManager.h"
 
-class modchipAladdin1mb : public modchip {
+class modchipAladdin1mb : public modchipFlash {
   public:
     modchipAladdin1mb();
     void setLedColor(uint8_t ledColor);
@@ -19,18 +19,10 @@ class modchipAladdin1mb : public modchip {
     uint32_t getBankMemOffset(uint8_t bank);
     uint32_t getBankStartOffset(uint8_t bank);
     uint8_t getBankFromIdAndSlots(uint8_t id, uint8_t slots);
-    utils::dataContainer* readBank(uint8_t bank, bool is_backup = false);
-    void eraseBank(uint8_t bank, bool isUpdate);
-    void writeBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
-    bool verifyBank(uint8_t bank, utils::dataContainer* dataContainer, bool isUpdate);
 
     uint8_t getFlashBankCount(bool recovery);
     uint8_t getFlashBank(bool recovery, uint8_t bank);
-    bankType getFlashBankType(bool recovery, uint8_t bank);
-    utils::dataContainer* readFlash(bool recovery);
 
-    uint8_t getFlashManufacturerId();
-    uint8_t getFlashDeviceId();
     uint8_t getRecoveryFlashManufacturerId();
     uint8_t getRecoveryFlashDeviceId();
 
@@ -38,25 +30,16 @@ class modchipAladdin1mb : public modchip {
     void launchTsop(bool safeMode);
     void launchRecovery(bool safeMode);
 
+  protected:
+    uint8_t bootloaderBank();
 #ifndef TOOLS
-    void loadSettings(settingsState& settings);
-    void saveSettings(settingsState& settings);
+    uint8_t settingsBank();
+    uint32_t settingsOffset();
 #endif
-
-    displayDriver* getDisplayDriver(bool current);
-    supportInfo getSupportInfo(bool current);
-    uint8_t getLcdModeCount();
-    char* getLcdModeString(uint8_t lcdMode);
-    uint8_t getLcdModelCount(bool current);
-    char* getLcdModelString(bool current, uint8_t lcdModel);
-    uint8_t getLcdAddressCount(bool current);
-    char* getLcdAddressString(bool current, uint8_t lcdAddress);
-
-    void lcdSetCursorPosition(uint8_t row, uint8_t col);
-    void lcdInit();
-    void lcdPrintMessage(const char* message);
-    void lcdSetBacklight(uint8_t value);
-    void lcdSetContrast(uint8_t value);
+    const lcdConfig& getLcdConfig();
+    uint8_t userBankCount() {
+        return 1;
+    }
 
   private:
     void setBank(uint8_t bank);
