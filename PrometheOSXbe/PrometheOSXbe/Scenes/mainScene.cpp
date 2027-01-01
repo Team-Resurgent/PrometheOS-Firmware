@@ -51,7 +51,7 @@ void mainScene::update() {
         if (mSelectedControl == 0) {
             if (context::getModchipType() == modchipTypeXenium) {
                 context::setModchipType(modchipTypeXenium4mb);
-            } else if (context::getModchipType() == modchipTypeXenium4mb) {
+            } else if (context::getModchipType() == modchipTypeXenium4mb || context::getModchipType() == modchipTypeXenium8mb) {
                 context::setModchipType(modchipTypeXecuter);
             } else if (context::getModchipType() == modchipTypeXecuter) {
                 context::setModchipType(modchipTypeAladdin1mb);
@@ -136,6 +136,8 @@ void mainScene::render() {
     } else if (context::getModchipType() == modchipTypeXenium) {
         component::button(mSelectedControl == 0, false, "Modchip: Xenium", 193, yPos, 322, 30);
     } else if (context::getModchipType() == modchipTypeXenium4mb) {
+    } else if (context::getModchipType() == modchipTypeXenium8mb) {
+        component::button(mSelectedControl == 0, false, "Modchip: Xenium 8MB", 193, yPos, 322, 30);
         component::button(mSelectedControl == 0, false,
             mNo4mbCpld ? "Modchip: Xenium 4MB *" : "Modchip: Xenium 4MB", 193, yPos, 322, 30);
     } else if (context::getModchipType() == modchipTypeXecuter) {

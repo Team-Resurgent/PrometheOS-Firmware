@@ -421,7 +421,7 @@ void modchipSmartxxOpx::loadSettings(settingsState& settings) {
 
     uint8_t* settingsData = (uint8_t*)&settings;
     memcpy(settingsData, (void*)&lpcMemMap[SMARTXXOPX_SETTINGS_OFFSET], sizeof(settings));
-    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), sizeof(settings) - sizeof(uint32_t));
+    uint32_t checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
 
     setBank(SMARTXXOPX_BANK_BOOTLOADER);
 
@@ -436,8 +436,8 @@ void modchipSmartxxOpx::loadSettings(settingsState& settings) {
 void modchipSmartxxOpx::saveSettings(settingsState& settings) {
     setBank(SMARTXXOPX_SETTINGS_BANK);
 
-    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), sizeof(settings) - sizeof(uint32_t));
-    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, sizeof(settings), sizeof(settings));
+    settings.checksum = crc32::calculate(((uint8_t*)&settings) + sizeof(uint32_t), SETTINGS_BASE_SIZE - sizeof(uint32_t));
+    utils::dataContainer* settingsData = new utils::dataContainer((char*)&settings, SETTINGS_BASE_SIZE, SETTINGS_BASE_SIZE);
 
     volatile uint8_t* lpcMemMap = (volatile uint8_t*)LPC_MEMORY_BASE;
 

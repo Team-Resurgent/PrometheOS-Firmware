@@ -8,7 +8,9 @@
 
 #include <string>
 
-#define MAX_SLOTS 16
+#define MAX_SLOTS 28
+// Slots 16 and up are saved after the older settings block, with their own checksum
+#define BASE_SLOTS 16
 
 #pragma pack(push, 1)
 
@@ -45,7 +47,7 @@ typedef struct networkInfo {
 typedef struct settingsState {
     uint32_t checksum;
     semver version;
-    bankInfo banks[MAX_SLOTS];
+    bankInfo banks[BASE_SLOTS];
     networkInfo network;
     uint32_t snakeHiScore;
     uint32_t invadersHiScore;
@@ -69,7 +71,16 @@ typedef struct settingsState {
     uint8_t vgaEnable;
     uint8_t autoBootOther;
     char sdCardLaunchPath[280];
+    // Everything above is the block older versions save and checksum.
+    uint32_t extChecksum;
+    bankInfo extBanks[MAX_SLOTS - BASE_SLOTS];
 } settingsState;
+
+#define SETTINGS_BASE_SIZE offsetof(settingsState, extChecksum)
+
+inline bankInfo& slotEntry(settingsState& settings, uint32_t id) {
+    return id < BASE_SLOTS ? settings.banks[id] : settings.extBanks[id - BASE_SLOTS];
+}
 
 #pragma pack(pop)
 

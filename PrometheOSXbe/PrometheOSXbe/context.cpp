@@ -60,9 +60,11 @@ void context::setModchipType(modchipType modchipType) {
         delete (mModchip);
     }
     if (modchipType == modchipTypeXenium) {
-        mModchip = new modchipXenium(false);
+        mModchip = new modchipXenium(2);
     } else if (modchipType == modchipTypeXenium4mb) {
-        mModchip = new modchipXenium(true);
+        mModchip = new modchipXenium(4);
+    } else if (modchipType == modchipTypeXenium8mb) {
+        mModchip = new modchipXenium(8);
     } else if (modchipType == modchipTypeXecuter) {
         mModchip = new modchipXecuter();
     } else if (modchipType == modchipTypeSmartxxOpx) {

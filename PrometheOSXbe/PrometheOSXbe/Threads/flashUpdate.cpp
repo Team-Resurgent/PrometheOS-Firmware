@@ -96,7 +96,8 @@ uint64_t WINAPI flashUpdate::process(void* param) {
     // with the standard 2MB in the upper half. Flash and backups here use the software view, the
     // standard 2MB first. Writing a chip order image as is would erase the bootloader, so swap the
     // halves when the first one is blank and the second is not.
-    if (mRecovery == false && context::getModchipType() == modchipTypeXenium4mb && flashData->size == (4 * 1024 * 1024)) {
+    if (mRecovery == false && flashData->size == (4 * 1024 * 1024) &&
+        (context::getModchipType() == modchipTypeXenium4mb || context::getModchipType() == modchipTypeXenium8mb)) {
         const uint32_t half = 2 * 1024 * 1024;
         bool lowerBlank = true;
         bool upperBlank = true;
@@ -116,6 +117,35 @@ uint64_t WINAPI flashUpdate::process(void* param) {
             utils::debugPrint("Xenium 4MB chip order image, swapping halves\n");
             memcpy(flashData->data, flashData->data + half, half);
             memset(flashData->data + half, 0xff, half);
+        }
+    }
+
+    // The same for an 8MB chip order image: only the top 2MB (the standard layout) is in use in a fresh one.
+    // Software offset = chip offset XOR 0x600000, so swap the outer two 2MB quarters and the inner two.
+    if (mRecovery == false && context::getModchipType() == modchipTypeXenium8mb && flashData->size == (8 * 1024 * 1024)) {
+        const uint32_t quarter = 2 * 1024 * 1024;
+        bool firstBlank = true;
+        bool lastBlank = true;
+        for (uint32_t i = 0; i < quarter; i++) {
+            if ((uint8_t)flashData->data[i] != 0xff) {
+                firstBlank = false;
+                break;
+            }
+        }
+        for (uint32_t i = 3 * quarter; i < flashData->size; i++) {
+            if ((uint8_t)flashData->data[i] != 0xff) {
+                lastBlank = false;
+                break;
+            }
+        }
+        if (firstBlank == true && lastBlank == false) {
+            utils::debugPrint("Xenium 8MB chip order image, swapping quarters\n");
+            for (uint32_t i = 0; i < flashData->size / 2; i++) {
+                uint32_t other = i ^ 0x600000;
+                char value = flashData->data[i];
+                flashData->data[i] = flashData->data[other];
+                flashData->data[other] = value;
+            }
         }
     }
 
