@@ -118,7 +118,7 @@ class settingsManager {
     static bool hasAutoBootBank();
     static autoBootOtherEnum getAutoBootOther();
     static void deleteBank(uint8_t id);
-    static void optimizeBanks(uint8_t slotsNeeded);
+    static bool optimizeBanks(uint8_t slotsNeeded);
     static bool tryGetLastUsedBank(uint8_t slotsNeeded, uint8_t& bankId);
     static bool tryGetFreeBank(uint8_t slotsNeeded, uint8_t& bankId);
     static bool tryPrepareBank(utils::dataContainer* image, uint8_t& bankId, utils::dataContainer*& flashData);
